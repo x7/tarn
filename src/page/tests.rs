@@ -202,6 +202,7 @@ fn web_platform_basics_work() {
         ("JSON.stringify(structuredClone({ a: [1, new Date(0)], m: new Map([[1, 2]]) }))", "{\"a\":[1,\"1970-01-01T00:00:00.000Z\"],\"m\":{}}"),
         ("(1234567.891).toLocaleString()", "1,234,567.891"),
         ("new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(-3.5)", "-$3.50"),
+        ("[999999, 12345, 999.9].map((n) => new Intl.NumberFormat('en-US', { notation: 'compact' }).format(n)).join(' ')", "1M 12K 1K"),
         ("new Date(0).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' })", "January 1, 1970"),
         ("matchMedia('(min-width: 500px)').matches", "true"),
         ("CSS.supports('display', 'grid') + '' + CSS.supports('(display: nonsense)')", "truefalse"),

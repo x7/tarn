@@ -48,9 +48,21 @@ class NumberFormat extends Formatter {
         value = Math.abs(value) * (style === 'percent' ? 100 : 1);
         let suffix = style === 'percent' ? '%' : '';
         if(notation === 'compact') {
-            const step = Math.min(Math.floor(Math.log10(Math.max(value, 1)) / 3), 4);
-            value /= 1000 ** step;
-            value = value < 100 ? Math.round(value * 10) / 10 : Math.round(value);
+            const shorten = (step) => {
+                const scaled = value / 1000 ** step;
+
+                if(scaled >= 10) {
+                    return Math.round(scaled);
+                }
+
+                return scaled >= 1 ? Number(Math.round(scaled + 'e1') + 'e-1') : Number(scaled.toPrecision(2));
+            };
+            let step = Math.min(Math.floor(Math.log10(Math.max(value, 1)) / 3), 4);
+            if(step < 4 && shorten(step) >= 1000) {
+                step += 1;
+            }
+
+            value = shorten(step);
             suffix = ['', 'K', 'M', 'B', 'T'][step];
         }
 
