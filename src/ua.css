@@ -1,0 +1,95 @@
+html, address, blockquote, body, center, dialog, div, dl, dt, dd, fieldset, figure, figcaption, footer, form, header,
+hgroup, hr, legend, listing, main, nav, article, aside, section, search, ol, p, plaintext, pre, ul, menu, xmp, dir,
+h1, h2, h3, h4, h5, h6, details, summary, optgroup, option { display: block; }
+head, link, meta, script, style, title, base, template, area, datalist, param, rp, noembed, noframes, source, track,
+input[type=hidden i], [hidden], dialog:not([open]), audio:not([controls]), map > area { display: none; }
+noscript { display: none; }
+body { margin: 8px; }
+p, dl, multicol { margin: 1em 0; }
+blockquote, figure { margin: 1em 40px; }
+dd { margin-left: 40px; }
+address, cite, dfn, em, i, var { font-style: italic; }
+b, strong { font-weight: bolder; }
+th { font-weight: bold; text-align: -moz-center-or-inherit; }
+h1 { font-size: 2em; margin: 0.67em 0; font-weight: bold; }
+h2 { font-size: 1.5em; margin: 0.83em 0; font-weight: bold; }
+h3 { font-size: 1.17em; margin: 1em 0; font-weight: bold; }
+h4 { margin: 1.33em 0; font-weight: bold; }
+h5 { font-size: 0.83em; margin: 1.67em 0; font-weight: bold; }
+h6 { font-size: 0.67em; margin: 2.33em 0; font-weight: bold; }
+center { text-align: -moz-center; }
+pre, listing, plaintext, xmp { font-family: monospace; white-space: pre; margin: 1em 0; }
+code, kbd, samp, tt { font-family: monospace; }
+big { font-size: larger; }
+small { font-size: smaller; }
+sub { vertical-align: sub; font-size: smaller; line-height: normal; }
+sup { vertical-align: super; font-size: smaller; line-height: normal; }
+u, ins { text-decoration: underline; }
+s, strike, del { text-decoration: line-through; }
+abbr[title], acronym[title] { text-decoration: underline dotted; }
+mark { background: #ff0; color: #000; }
+nobr { white-space: nowrap; }
+q::before { content: "\201c"; }
+q::after { content: "\201d"; }
+a[href] { color: #0000ee; text-decoration: underline; cursor: pointer; }
+ul, menu, dir { list-style-type: disc; margin: 1em 0; padding-left: 40px; }
+ol { list-style-type: decimal; margin: 1em 0; padding-left: 40px; }
+li { display: list-item; }
+ul ul, ol ul, menu ul { list-style-type: circle; }
+ul ul ul, ol ul ul, ul ol ul, ol ol ul { list-style-type: square; }
+:is(ul, ol, menu, dl) :is(ul, ol, menu, dl) { margin-top: 0; margin-bottom: 0; }
+summary { display: list-item; cursor: pointer; counter-increment: list-item 0; list-style: disclosure-closed inside; }
+details[open] > summary { list-style-type: disclosure-open; }
+details:not([open]) > :not(summary) { display: none; }
+hr { border: 1px inset; margin: 0.5em auto; color: gray; box-sizing: content-box; }
+table { display: table; border-spacing: 2px; border-collapse: separate; box-sizing: border-box; text-indent: 0; }
+caption { display: table-caption; text-align: center; }
+tr { display: table-row; vertical-align: inherit; }
+col { display: table-column; }
+colgroup { display: table-column-group; }
+tbody { display: table-row-group; vertical-align: middle; }
+thead { display: table-header-group; vertical-align: middle; }
+tfoot { display: table-footer-group; vertical-align: middle; }
+table > tr { vertical-align: middle; }
+td, th { display: table-cell; vertical-align: inherit; padding: 1px; }
+img, video, canvas, svg, iframe, embed, object { display: inline-block; }
+img[hidden], video[hidden] { display: none; }
+svg { overflow: hidden; }
+input, textarea, select, button { display: inline-block; font: 13.333px Arial, sans-serif; color: #000; letter-spacing: normal;
+  word-spacing: normal; line-height: normal; text-transform: none; text-indent: 0; margin: 0; box-sizing: border-box; }
+input, textarea { background: #fff; border: 1px inset #767676; padding: 2px 3px; cursor: text; text-align: start; }
+input { white-space: pre !important; overflow: hidden; text-overflow: clip; }
+textarea { font-family: monospace; white-space: pre-wrap; overflow: auto; box-sizing: content-box; }
+select { background: #fff; border: 1px solid #767676; border-radius: 3px; padding: 2px 18px 2px 5px; cursor: default; white-space: pre; }
+select > * { display: none; }
+button, input:is([type=submit i], [type=button i], [type=reset i]) { background: #efefef; border: 1px outset #767676;
+  padding: 2px 7px; text-align: center; cursor: default; width: auto; white-space: nowrap; }
+button { white-space: inherit; }
+button:hover, input:is([type=submit i], [type=button i], [type=reset i]):hover { background: #e2e2e2; }
+input:is([type=checkbox i], [type=radio i]) { width: 13px; height: 13px; margin: 3px 3px 3px 4px; padding: 0; cursor: default;
+  border: 1px solid #767676; }
+input[type=radio i] { border-radius: 50%; margin: 3px 3px 0 5px; }
+input[type=image i] { border: 0; padding: 0; background: none; cursor: pointer; }
+input[type=file i], input[type=range i], input[type=color i] { width: 130px; }
+:is(input, textarea, select, button):disabled { color: #808080; }
+:is(input, textarea, select):focus-visible { outline: 2px solid #3b78c4; outline-offset: 0; }
+fieldset { border: 1px solid #c0c0c0; margin: 0 2px; padding: 0.35em 0.75em 0.625em; min-width: min-content; }
+legend { padding: 0 2px; }
+[popover]:not(:popover-open):not(dialog[open]) { display: none; }
+[popover]:popover-open:not(dialog) { display: block; }
+[popover] { position: fixed; z-index: 2147483647; inset: 0; width: fit-content; height: fit-content; margin: auto; border: solid; padding: 0.25em; overflow: auto; color: #000; background: #fff; }
+::backdrop { display: block; position: fixed; inset: 0; z-index: 2147483647; }
+dialog:modal::backdrop { background: rgba(0, 0, 0, 0.1); }
+dialog { position: absolute; left: 0; right: 0; margin: auto; border: solid; padding: 1em; background: #fff; color: #000; }
+dialog:modal { position: fixed; width: fit-content; height: fit-content; top: 0; bottom: 0; max-width: calc(100% - 38px); max-height: calc(100% - 38px); overflow: auto; z-index: 2147483647; }
+:fullscreen:not(:root) { position: fixed !important; inset: 0 !important; margin: 0 !important; box-sizing: border-box !important; width: 100% !important; height: 100% !important; min-width: 0 !important; min-height: 0 !important; max-width: none !important; max-height: none !important; transform: none !important; object-fit: contain; z-index: 2147483647; }
+:fullscreen::backdrop { background: #000; }
+iframe:fullscreen { border: 0 !important; }
+progress, meter { display: inline-block; width: 10em; height: 1em; background: #ddd; }
+iframe { border: 2px inset #ccc; width: 300px; height: 150px; }
+video { background: #000; object-fit: contain; }
+audio { display: inline-block; width: 300px; height: 40px; }
+ruby { display: inline; }
+rt { font-size: 50%; }
+
+slot { display: contents; }

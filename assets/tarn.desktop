@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Tarn
+Comment=Browse the web with a memory limit on every tab
+Exec=tarn %u
+Icon=tarn
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=tarn
