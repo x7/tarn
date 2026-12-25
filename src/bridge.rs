@@ -502,6 +502,10 @@ impl Page {
         answer.flatten().unwrap_or(true)
     }
 
+    pub fn finish_dialog(&mut self, form: NodeId, value: Option<String>) {
+        self.with_engine(true, |engine, page| engine.hook::<(), _>(page, "finishDialog", (form.raw(), value)));
+    }
+
     pub fn tell(&mut self, node: NodeId, kind: &str) {
         self.send_event(Some(node), "Event", kind, serde_json::json!({}));
     }

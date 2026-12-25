@@ -358,6 +358,25 @@ fn sheets_and_dialogs_can_be_scripted() {
 }
 
 #[test]
+fn form_buttons_choose_where_and_how_to_send() {
+    let mut page = open(
+        "<form action=/save method=post><button id=save></button><button id=drop formaction=/drop></button>\
+         <button id=look name=q value=1 formaction=/look formmethod=get></button></form>\
+         <dialog id=dialog open><form action=/pay method=post><button id=no value=no formmethod=dialog></button></form></dialog>",
+    );
+    let mut sent = |id: &str| {
+        let button = find(&page, id);
+        match page.activate(button, false) {
+            Some(Action::Navigate { request, .. }) => format!("{} {}", request.method, request.url.path()),
+            _ => "nothing".to_string(),
+        }
+    };
+    assert_eq!(["save", "drop", "look", "no"].map(&mut sent), ["POST /save", "POST /drop", "GET /look", "nothing"]);
+    page.run_source("document.getElementById('look').textContent = dialog.open + ' ' + dialog.returnValue");
+    assert_eq!(text(&page, "look"), "false no");
+}
+
+#[test]
 fn canvases_remember_what_was_drawn() {
     let script = "(() => { const pen = canvas.getContext('2d'); pen.fillStyle = '#f00'; pen.fillRect(2, 2, 4, 4); pen.clearRect(4, 4, 1, 1);\
                   pen.save(); pen.translate(10, 0); pen.fillStyle = 'rgba(0, 0, 255, 1)'; pen.fillRect(0, 0, 2, 2); pen.restore();\

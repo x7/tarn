@@ -369,6 +369,7 @@ const hooks = {
         return runFrame();
     },
     focusMoved,
+    finishDialog(id, value) { wrap(id).closest('dialog')?.close(value); },
     fullscreen: fullscreenChanged,
     travel(isHash, oldURL, newURL) {
         window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));

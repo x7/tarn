@@ -1842,17 +1842,25 @@ impl Page {
 
     pub(crate) fn send_form(&mut self, form: NodeId, submitter: Option<NodeId>) -> Option<Action> {
         let element = self.dom.element(form)?;
-        let aim = submitter.and_then(|node| self.dom.element(node)?.attr("formtarget")).or(element.attr("target")).unwrap_or("").to_string();
-        let target = element.attr("action").filter(|action| !action.is_empty());
-        let mut url = match target {
-            Some(action) => self.base.join(action).ok()?,
-            None => self.url.clone(),
+        let button = submitter.and_then(|node| self.dom.element(node));
+        let chosen = |own: &str, usual: &str| button.and_then(|button| button.attr(own)).or(element.attr(usual)).unwrap_or("");
+        let method = chosen("formmethod", "method").to_ascii_lowercase();
+        if method == "dialog" {
+            let value = button.and_then(|button| button.attr("value")).map(str::to_string);
+            self.finish_dialog(form, value);
+            return None;
+        }
+
+        let aim = chosen("formtarget", "target").to_string();
+        let mut url = match chosen("formaction", "action") {
+            "" => self.url.clone(),
+            action => self.base.join(action).ok()?,
         };
         if !may_open(&self.url, &url) || url.scheme() == "javascript" {
             return None;
         }
 
-        let posts = element.attr("method").is_some_and(|method| method.eq_ignore_ascii_case("post"));
+        let posts = method == "post";
         let body = url::form_urlencoded::Serializer::new(String::new())
             .extend_pairs(self.form_entries(form, submitter))
             .finish();
