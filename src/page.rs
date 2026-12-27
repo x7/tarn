@@ -1671,6 +1671,12 @@ impl Page {
         may_open(&self.url, &url).then(|| Action::Navigate { request: Request { policy: self.policy, ..Request::get(url) }, new_tab, replace, up: false })
     }
 
+    pub(crate) fn reload(&self) -> Option<Action> {
+        let request = Request { refresh: true, policy: self.policy, ..Request::get(self.url.clone()) };
+
+        may_open(&self.url, &self.url).then_some(Action::Navigate { request, new_tab: false, replace: true, up: false })
+    }
+
     fn jump(&mut self, url: &Url, replace: bool) {
         let old = self.url.to_string();
         let has_moved = old != url.as_str();

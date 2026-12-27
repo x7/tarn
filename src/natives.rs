@@ -594,6 +594,7 @@ fn define_page(native: &Object) {
         on_node(id, |page, node| page.bring_into_view(node, Align::named(&down), Align::named(&across)))
     });
     define(native, "navigate", |address: String, replace: bool| on_page(|page| page.queue_navigation(&address, replace)));
+    define(native, "reload", || on_page(|page| page.queue_reload()));
     define(native, "openTab", |address: String| on_page(|page| page.open_tab(&address)));
     define(native, "setAddress", |address: String, replace: bool| on_page(|page| page.set_address(&address, replace)));
     define(native, "travel", |steps: i32| on_page(|page| page.queue_travel(steps)));

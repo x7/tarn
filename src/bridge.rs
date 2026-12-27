@@ -59,6 +59,7 @@ enum Queued {
     Click(NodeId),
     Submit(NodeId),
     Navigate(String, bool),
+    Reload,
 }
 
 #[derive(Default)]
@@ -487,6 +488,7 @@ impl Page {
                 Queued::Navigate(address, replace) => {
                     self.join(&address).and_then(|url| self.follow(url, false, replace))
                 }
+                Queued::Reload => self.reload(),
             };
             self.scripting.actions.extend(action);
         }
@@ -812,6 +814,10 @@ impl Page {
 
     pub fn queue_navigation(&mut self, address: &str, replace: bool) {
         self.scripting.queue.push(Queued::Navigate(address.to_string(), replace));
+    }
+
+    pub fn queue_reload(&mut self) {
+        self.scripting.queue.push(Queued::Reload);
     }
 
     pub fn queue_travel(&mut self, steps: i32) {

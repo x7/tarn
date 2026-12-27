@@ -377,6 +377,28 @@ fn form_buttons_choose_where_and_how_to_send() {
 }
 
 #[test]
+fn pages_reload_themselves() {
+    let asked = |script: &str| {
+        let mut page = open("<p id=part>");
+        page.run_source(script);
+        let told = page.take_actions().into_iter().map(|action| match action {
+            Action::Navigate { request, replace, .. } => format!("{} fresh={} replace={replace}", request.url, request.refresh),
+            Action::Address { url, .. } => format!("moved to {url}"),
+            _ => "something else".to_string(),
+        });
+
+        told.collect::<Vec<_>>().join(", ")
+    };
+    let again = "https://example.com/#part fresh=true replace=true";
+    assert_eq!(asked("location.reload()"), "https://example.com/ fresh=true replace=true");
+    assert_eq!(asked("location.hash = 'part'; location.reload()"), format!("moved to https://example.com/#part, {again}"));
+    assert_eq!(asked("history.replaceState(null, '', '#part'); location.reload()"), format!("moved to https://example.com/#part, {again}"));
+    assert_eq!(asked("history.replaceState(null, '', '#part'); history.go(0)"), format!("moved to https://example.com/#part, {again}"));
+    assert_eq!(asked("location.href = '#part'"), "moved to https://example.com/#part");
+    assert_eq!(asked("location.href = '/next'"), "https://example.com/next fresh=false replace=false");
+}
+
+#[test]
 fn canvases_remember_what_was_drawn() {
     let script = "(() => { const pen = canvas.getContext('2d'); pen.fillStyle = '#f00'; pen.fillRect(2, 2, 4, 4); pen.clearRect(4, 4, 1, 1);\
                   pen.save(); pen.translate(10, 0); pen.fillStyle = 'rgba(0, 0, 255, 1)'; pen.fillRect(0, 0, 2, 2); pen.restore();\

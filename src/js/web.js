@@ -111,7 +111,7 @@ urlFields.forEach((name, index) => Object.defineProperty(URL.prototype, name, {
 const location = {
     assign(address) { native.navigate(String(address), false); },
     replace(address) { native.navigate(String(address), true); },
-    reload() { native.navigate(native.address(), true); },
+    reload() { native.reload(); },
     toString() { return native.address(); },
     get ancestorOrigins() { return []; }
 };

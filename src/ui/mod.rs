@@ -1119,7 +1119,7 @@ pub fn run(zygote: Zygote, addresses: Vec<String>) {
 
 #[cfg(test)]
 mod tests {
-    use super::typed_url;
+    use super::{Request, Url, passed_on, typed_url};
 
     #[test]
     fn typed_text_becomes_an_address_or_a_search() {
@@ -1137,6 +1137,15 @@ mod tests {
             assert_eq!(typed_url(typed).as_str(), wanted, "{typed}");
         }
     }
+
+    #[test]
+    fn a_reload_skips_the_cache() {
+        let here = Url::parse("https://example.com/#part").unwrap();
+        for refresh in [true, false] {
+            let request = passed_on(here.clone(), Request { refresh, ..Request::get(here.clone()) }).unwrap();
+            assert_eq!(request.refresh, refresh);
+        }
+    }
 }
 
 fn passed_on(owner: Url, asked: Request) -> Option<Request> {
@@ -1144,7 +1153,7 @@ fn passed_on(owner: Url, asked: Request) -> Option<Request> {
         return None;
     }
 
-    let mut request = Request::get(asked.url);
+    let mut request = Request { refresh: asked.refresh, ..Request::get(asked.url) };
     if asked.method == "POST" {
         request.method = asked.method;
         request.headers = asked.headers.into_iter().filter(|(name, _)| name == "Content-Type").collect();
