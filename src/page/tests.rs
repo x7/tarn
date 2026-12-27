@@ -377,6 +377,41 @@ fn form_buttons_choose_where_and_how_to_send() {
 }
 
 #[test]
+fn lists_of_many_send_every_choice() {
+    let list = "<form id=form><select id=list name=s multiple><option id=a selected>a<option selected value=B>b<option>c\
+                <option selected disabled>d<optgroup disabled><option selected>e</optgroup></select>\
+                <select name=one><option>x<option selected>y</select><button id=send></button></form><p id=told></p>";
+    let sent = |page: &mut Page| {
+        let button = find(page, "send");
+        match page.activate(button, false) {
+            Some(Action::Navigate { request, .. }) => request.url.query().unwrap_or("").to_string(),
+            _ => "nothing".to_string(),
+        }
+    };
+    let after = |script: &str| {
+        let mut page = open(list);
+        page.run_source(script);
+        sent(&mut page)
+    };
+    assert_eq!(after(""), "s=a&s=B&one=y");
+    assert_eq!(after("list.options[2].selected = true"), "s=a&s=B&s=c&one=y");
+    assert_eq!(after("a.selected = false"), "s=B&one=y");
+    assert_eq!(after("list.value = 'c'"), "s=c&one=y");
+    assert_eq!(after("list.value = 'a'"), "s=a&one=y");
+    assert_eq!(after("list.selectedIndex = 1"), "s=B&one=y");
+    assert_eq!(after("list.selectedIndex = -1"), "one=y");
+    assert_eq!(after("form.replaceWith(form.cloneNode(true))"), "s=a&s=B&one=y");
+
+    let mut page = open(list);
+    let node = find(&page, "list");
+    page.choose(node, 2);
+    page.choose(node, 0);
+    assert_eq!(sent(&mut page), "s=B&s=c&one=y");
+    page.run_source("told.textContent = [...list.selectedOptions].map((option) => option.value) + ' ' + new FormData(form).getAll('s')");
+    assert_eq!(text(&page, "told"), "B,c,d,e B,c");
+}
+
+#[test]
 fn pages_reload_themselves() {
     let asked = |script: &str| {
         let mut page = open("<p id=part>");

@@ -462,7 +462,7 @@ impl Page {
     pub fn field_value(&self, node: NodeId) -> String {
         match self.dom.node(node).tag() {
             "textarea" => self.textarea_value(node),
-            "select" => layout::selected_option(&self.dom, node).map_or(String::new(), |option| self.option_value(option)),
+            "select" => layout::selected_options(&self.dom, node).first().map_or(String::new(), |option| self.option_value(*option)),
             "option" => self.option_value(node),
             "input" => self.input_value(node),
             _ => String::new(),
@@ -481,6 +481,16 @@ impl Page {
     }
 
     pub fn set_field(&mut self, node: NodeId, value: &str) {
+        if self.takes_many(node) {
+            let options = self.options(node);
+            let wanted = options.iter().copied().find(|option| self.option_value(*option) == value);
+            for option in options {
+                self.pick(option, Some(option) == wanted);
+            }
+
+            return;
+        }
+
         if self.field_value(node) == value {
             return;
         }
@@ -521,7 +531,21 @@ impl Page {
     pub fn is_selected(&self, option: NodeId) -> bool {
         let list = self.dom.closest(option, |element| element.tag() == "select");
 
-        list.is_some_and(|list| layout::selected_option(&self.dom, list) == Some(option))
+        list.is_some_and(|list| match self.takes_many(list) {
+            true => self.dom.element(option).is_some_and(|element| element.is_picked()),
+            false => layout::selected_option(&self.dom, list) == Some(option),
+        })
+    }
+
+    pub fn pick(&mut self, option: NodeId, on: bool) {
+        if let Some(element) = self.dom.element_mut(option) {
+            element.picked = Some(on);
+        }
+
+        if self.is_connected(option) {
+            self.restyle = true;
+            self.damage = Damage::Relayout;
+        }
     }
 
     pub fn script_focus(&mut self, node: NodeId, on: bool) {

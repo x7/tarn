@@ -706,7 +706,12 @@ pub fn control_text(dom: &crate::dom::Dom, node: NodeId, element: &Element) -> O
             Some(with_placeholder(&value))
         }
         "select" => {
-            let selected = selected_option(dom, node)?;
+            let chosen = selected_options(dom, node);
+            if element.takes_many() && chosen.len() != 1 {
+                return Some(format!("{} selected", chosen.len()));
+            }
+
+            let selected = *chosen.first()?;
 
             Some(dom.text_content(selected).split_whitespace().collect::<Vec<_>>().join(" "))
         }
@@ -727,6 +732,15 @@ pub fn selected_option(dom: &crate::dom::Dom, select: NodeId) -> Option<NodeId> 
             None => dom.element(*option).is_some_and(|element| element.has_attr("selected")),
         })
         .or_else(|| options.first().copied())
+}
+
+pub fn selected_options(dom: &crate::dom::Dom, select: NodeId) -> Vec<NodeId> {
+    let is_picked = |node: &NodeId| dom.element(*node).is_some_and(|element| element.is_picked());
+
+    match dom.element(select).is_some_and(|element| element.takes_many()) {
+        true => dom.descendants(select).filter(is_picked).collect(),
+        false => selected_option(dom, select).into_iter().collect(),
+    }
 }
 
 fn counter_name(style: &CounterStyle) -> String {

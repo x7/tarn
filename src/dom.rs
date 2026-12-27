@@ -76,6 +76,7 @@ pub struct Element {
     pub handled_snapshot: Cell<bool>,
     pub animated: Cell<bool>,
     pub form_value: Option<Box<str>>,
+    pub picked: Option<bool>,
     pub shadow: Option<NodeId>,
     pub assigned: Vec<NodeId>,
 }
@@ -103,6 +104,7 @@ impl Element {
             handled_snapshot: Cell::new(false),
             animated: Cell::new(false),
             form_value: None,
+            picked: None,
             shadow: None,
             assigned: Vec::new(),
         }
@@ -145,6 +147,14 @@ impl Element {
 
     pub fn is_checkable(&self) -> bool {
         self.tag() == "input" && matches!(self.input_type(), "checkbox" | "radio")
+    }
+
+    pub fn is_picked(&self) -> bool {
+        self.tag() == "option" && self.picked.unwrap_or_else(|| self.has_attr("selected"))
+    }
+
+    pub fn takes_many(&self) -> bool {
+        self.tag() == "select" && self.has_attr("multiple")
     }
 
     pub fn reset_checked(&mut self) {
@@ -426,6 +436,7 @@ impl Dom {
 
         if let Some(copy) = self.element_mut(id) {
             copy.form_value = element.form_value.clone();
+            copy.picked = element.picked;
             copy.reset_checked();
         }
 

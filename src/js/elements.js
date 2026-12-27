@@ -234,7 +234,16 @@ class HTMLSelectElement extends HTMLElement {
     get value() { return native.value(this.__id); }
     set value(value) { native.setValue(this.__id, String(value)); }
     get selectedIndex() { return this.options.findIndex((option) => option.selected); }
-    set selectedIndex(index) { this.value = this.options[index] ? this.options[index].value : ''; }
+
+    set selectedIndex(index) {
+        if(this.multiple) {
+            this.options.forEach((option, at) => native.pick(option.__id, at === Number(index)));
+            return;
+        }
+
+        this.value = this.options[index] ? this.options[index].value : '';
+    }
+
     get selectedOptions() { return this.options.filter((option) => option.selected); }
     add(option, before) { this.insertBefore(option, typeof before === 'number' ? this.options[before] : before || null); }
     item(index) { return this.options[index] || null; }
@@ -260,7 +269,9 @@ class HTMLOptionElement extends HTMLElement {
 
     set selected(value) {
         const list = this.closest('select');
-        if(value && list) {
+        if(list && list.multiple) {
+            native.pick(this.__id, !!value);
+        } else if(value && list) {
             list.value = this.value;
         }
     }

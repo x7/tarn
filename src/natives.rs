@@ -519,6 +519,7 @@ fn define_fields(native: &Object) {
     define(native, "checked", |id: u32| on_node(id, |page, node| page.is_checked(node)));
     define(native, "setChecked", |id: u32, on: bool| on_node(id, |page, node| page.set_checked(node, on)));
     define(native, "isSelected", |id: u32| on_node(id, |page, node| page.is_selected(node)));
+    define(native, "pick", |id: u32, on: bool| on_node(id, |page, node| page.pick(node, on)));
     define(native, "toggle", |id: u32| on_node(id, |page, node| raws(page.toggle(node))));
     define(native, "untoggle", |id: u32, old: Vec<u32>| on_node(id, |page, node| page.untoggle(node, &old)));
     define(native, "caret", |id: u32| on_node(id, |page, node| page.caret_range(node)));

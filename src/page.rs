@@ -1722,21 +1722,31 @@ impl Page {
 
     fn open_select(&mut self, node: NodeId) -> Option<Action> {
         let area = self.scene(0.0)?.node_rect(node)?;
-        let selected = layout::selected_option(&self.dom, node);
+        let selected = layout::selected_options(&self.dom, node);
         let options = self
             .options(node)
             .into_iter()
             .map(|option| {
                 let label = self.dom.text_content(option).split_whitespace().collect::<Vec<_>>().join(" ");
 
-                (label, Some(option) == selected)
+                (label, selected.contains(&option))
             })
             .collect();
 
         Some(Action::Choose { node, area, options })
     }
 
-    fn options(&self, select: NodeId) -> Vec<NodeId> {
+    pub(crate) fn takes_many(&self, node: NodeId) -> bool {
+        self.dom.element(node).is_some_and(|element| element.takes_many())
+    }
+
+    fn is_barred(&self, option: NodeId) -> bool {
+        let is_off = |node: NodeId| self.dom.element(node).is_some_and(|element| element.has_attr("disabled"));
+
+        is_off(option) || self.dom.closest(option, |element| element.tag() == "optgroup").is_some_and(is_off)
+    }
+
+    pub(crate) fn options(&self, select: NodeId) -> Vec<NodeId> {
         self.dom.descendants(select).filter(|node| self.dom.node(*node).tag() == "option").collect()
     }
 
@@ -1751,9 +1761,17 @@ impl Page {
             return;
         };
 
-        let value = self.option_value(option);
-        if let Some(element) = self.dom.element_mut(select) {
-            element.form_value = Some(value.into());
+        if self.takes_many(select) {
+            if self.is_barred(option) {
+                return;
+            }
+
+            self.pick(option, !self.is_selected(option));
+        } else {
+            let value = self.option_value(option);
+            if let Some(element) = self.dom.element_mut(select) {
+                element.form_value = Some(value.into());
+            }
         }
 
         self.edited = true;
@@ -1810,6 +1828,12 @@ impl Page {
             let Some(name) = element.attr("name").filter(|name| !name.is_empty()) else {
                 continue;
             };
+
+            if element.takes_many() {
+                let chosen = layout::selected_options(&self.dom, node).into_iter().filter(|option| !self.is_barred(*option));
+                entries.extend(chosen.map(|option| (name.to_string(), self.option_value(option))));
+                continue;
+            }
 
             let checked = element.state.contains(ElementState::CHECKED);
             let value = match element.tag() {
