@@ -1555,6 +1555,7 @@ impl Page {
                 || matches!(element.tag(), "button" | "select" | "summary" | "label")
                 || element.is_checkable()
                 || element.is_submit_button()
+                || element.is_reset_button()
         })?;
         let element = self.dom.element(target)?;
         if element.state.contains(ElementState::DISABLED) {
@@ -1616,7 +1617,40 @@ impl Page {
             return self.submit(form, Some(target));
         }
 
+        if element.is_reset_button() {
+            let form = self.form_of(target)?;
+            let detail = serde_json::json!({ "bubbles": true, "cancelable": true });
+            if self.send_event(Some(form), "Event", "reset", detail) && self.dom.contains(form) {
+                self.reset_form(form);
+            }
+        }
+
         None
+    }
+
+    pub fn reset_form(&mut self, form: NodeId) {
+        let root = self.dom.root_of(form);
+        let is_field = |node: &NodeId| {
+            matches!(self.dom.node(*node).tag(), "input" | "select" | "textarea") && self.form_of(*node) == Some(form)
+        };
+        let fields: Vec<NodeId> = self.dom.descendants(root).filter(is_field).collect();
+        for field in fields {
+            for node in self.options(field).into_iter().chain([field]) {
+                if let Some(element) = self.dom.element_mut(node) {
+                    element.forget_answer();
+                }
+            }
+
+            let checked = self.dom.element(field).is_some_and(|element| element.is_checkable() && element.has_attr("checked"));
+            self.set_state(field, ElementState::CHECKED, checked);
+            self.refocus(field);
+            if self.is_connected(field) {
+                self.styles.note_inline_style(&self.dom, field);
+            }
+        }
+
+        self.restyle = true;
+        self.damage = Damage::Relayout;
     }
 
     fn follow_into(&mut self, aim: &str, url: Url, policy: Policy, new_tab: bool) -> Option<Action> {

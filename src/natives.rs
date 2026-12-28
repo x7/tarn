@@ -530,6 +530,7 @@ fn define_fields(native: &Object) {
     define(native, "focus", |id: u32, on: bool| on_node(id, |page, node| page.script_focus(node, on)));
     define(native, "click", |id: u32| on_node(id, |page, node| page.queue_click(node)));
     define(native, "submit", |id: u32| on_node(id, |page, node| page.queue_submit(node)));
+    define(native, "resetForm", |id: u32| on_node(id, |page, node| page.reset_form(node)));
     define(native, "formEntries", |id: u32, submitter: u32| {
         on_node(id, |page, node| {
             let entries = page.form_entries(node, NodeId::from_raw(submitter));

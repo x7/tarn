@@ -412,6 +412,48 @@ fn lists_of_many_send_every_choice() {
 }
 
 #[test]
+fn forms_go_back_to_how_they_started() {
+    let form = "<form id=form><input id=typed name=t value=old><textarea id=long name=l>first</textarea>\
+                <input id=box type=checkbox name=b checked><input type=radio name=r value=1 checked><input id=two type=radio name=r value=2>\
+                <select id=one name=o><option>x<option selected>y<option>z</select>\
+                <select id=many name=m multiple><option selected>a<option>b</select>\
+                <button id=clear type=reset></button><input id=wipe type=reset><button id=off type=reset disabled></button></form>\
+                <input id=outer name=e form=form><input id=token type=hidden name=h form=form value=1><p id=told></p>";
+    let fill = "typed.value = 'new'; long.value = 'second'; box.checked = false; two.checked = true; one.value = 'z';\
+                many.options[0].selected = false; many.options[1].selected = true; outer.value = 'more'; token.value = 'kept';";
+    let sent = |page: &Page| {
+        let entries = page.form_entries(find(page, "form"), None);
+
+        entries.into_iter().map(|(name, value)| name + "=" + &value).collect::<Vec<_>>().join("&")
+    };
+    let (start, filled) = ("t=old&l=first&b=on&r=1&o=y&m=a&e=&h=kept", "t=new&l=second&r=2&o=z&m=b&e=more&h=kept");
+
+    let mut page = open(form);
+    page.run_source(fill);
+    assert_eq!(sent(&page), filled);
+    page.run_source("form.reset()");
+    assert_eq!(sent(&page), start);
+
+    for (button, wanted) in [("clear", start), ("wipe", start), ("off", filled)] {
+        let mut page = open(form);
+        page.run_source(fill);
+        let button = find(&page, button);
+        assert!(page.activate(button, false).is_none());
+        assert_eq!(sent(&page), wanted);
+    }
+
+    let mut page = open(form);
+    page.run_source(&format!("{fill} form.onreset = (event) => {{ told.textContent += event.type; event.preventDefault(); }}; form.reset()"));
+    let button = find(&page, "clear");
+    page.activate(button, false);
+    assert_eq!(sent(&page), filled);
+    assert_eq!(text(&page, "told"), "resetreset");
+
+    page.run_source("const copy = form.cloneNode(true); copy.reset(); told.textContent = one.value + copy.querySelector('select').value");
+    assert_eq!(text(&page, "told"), "zy");
+}
+
+#[test]
 fn pages_reload_themselves() {
     let asked = |script: &str| {
         let mut page = open("<p id=part>");

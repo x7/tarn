@@ -177,6 +177,10 @@ impl Element {
         }
     }
 
+    pub fn is_reset_button(&self) -> bool {
+        matches!(self.tag(), "input" | "button") && self.attr("type") == Some("reset")
+    }
+
     fn attr_changed(&mut self, name: &str) {
         match name {
             "id" => self.id = self.attr("id").map(Atom::from),
@@ -216,6 +220,16 @@ impl Element {
 
     pub fn set_field_value(&mut self, value: &str) {
         self.form_value = Some(value.into());
+        self.refresh_state();
+    }
+
+    pub fn forget_answer(&mut self) {
+        let has_fixed_value = matches!(self.input_type(), "hidden" | "submit" | "button" | "reset" | "image" | "checkbox" | "radio");
+        if self.tag() != "input" || !has_fixed_value {
+            self.form_value = None;
+        }
+
+        self.picked = None;
         self.refresh_state();
     }
 }
@@ -880,7 +894,7 @@ impl Dom {
         self.descendants(scope).find(|node| self.node(*node).tag() == tag)
     }
 
-    fn root_of(&self, node: NodeId) -> NodeId {
+    pub fn root_of(&self, node: NodeId) -> NodeId {
         self.tree_ancestors(node).last().unwrap_or(node)
     }
 

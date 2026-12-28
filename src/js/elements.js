@@ -311,18 +311,8 @@ class HTMLFormElement extends HTMLElement {
     }
 
     reset() {
-        if(!this.dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }))) {
-            return;
-        }
-
-        for(const field of this.elements) {
-            if('defaultValue' in field) {
-                field.value = field.defaultValue;
-            }
-
-            if('checked' in field) {
-                field.checked = field.hasAttribute('checked');
-            }
+        if(this.dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }))) {
+            native.resetForm(this.__id);
         }
     }
 }
