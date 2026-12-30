@@ -35,6 +35,7 @@ pub enum Kind {
     Suggest,
     Select,
     Memory,
+    Note,
 }
 
 #[derive(Default)]

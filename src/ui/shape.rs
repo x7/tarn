@@ -1,4 +1,5 @@
 use super::Browser;
+use super::popup::Kind;
 use crate::canvas::Rect;
 
 pub const STRIP: f32 = 40.0;
@@ -154,7 +155,7 @@ impl Browser {
     }
 
     pub fn target_at(&self, x: f32, y: f32) -> Target {
-        if let Some(popup) = &self.popup {
+        if let Some(popup) = self.popup.as_ref().filter(|popup| popup.kind != Kind::Note) {
             return match popup.at(x, y) {
                 Some((row, choice)) => Target::Popup(row, choice),
                 None if popup.area.contains(x, y) => Target::None,

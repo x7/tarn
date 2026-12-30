@@ -504,6 +504,13 @@ impl Page {
         answer.flatten().unwrap_or(true)
     }
 
+    pub fn review_form(&mut self, form: NodeId, has_rules: bool) -> bool {
+        let start = self.scripting.wanted || has_rules;
+        let answer = self.with_engine(start, |engine, page| engine.hook::<bool, _>(page, "reviewForm", (form.raw(),)));
+
+        answer.flatten().unwrap_or(true)
+    }
+
     pub fn finish_dialog(&mut self, form: NodeId, value: Option<String>) {
         self.with_engine(true, |engine, page| engine.hook::<(), _>(page, "finishDialog", (form.raw(), value)));
     }
@@ -814,6 +821,15 @@ impl Page {
 
     pub fn queue_navigation(&mut self, address: &str, replace: bool) {
         self.scripting.queue.push(Queued::Navigate(address.to_string(), replace));
+    }
+
+    pub fn explain(&mut self, node: NodeId, text: String) {
+        let [x, y, w, h] = self.client_rect(node)[..] else {
+            return;
+        };
+
+        let area = Rect::new(x as f32, y as f32, w as f32, h as f32);
+        self.scripting.actions.push(Action::Explain { area, text });
     }
 
     pub fn queue_reload(&mut self) {

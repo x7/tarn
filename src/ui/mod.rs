@@ -573,6 +573,10 @@ impl Browser {
                 let page = self.tabs[index].page.as_ref().map_or(0, |page| page.id);
                 self.choose_from(page, node, anchor, options);
             }
+            Action::Explain { area, text } if index == self.current => {
+                let content = self.content();
+                self.explain(area.scaled(self.tabs[index].zoom()).shift(content.x, content.y), &text);
+            }
             _ => {}
         }
     }
@@ -705,6 +709,10 @@ impl Browser {
                 let (x, y) = self.pointer;
                 self.choose_from(page, node, Rect::new(x, y, 0.0, 4.0), options);
             }
+            Some(Echo::Act { action: Action::Explain { text, .. }, .. }) if index == self.current => {
+                let (x, y) = self.pointer;
+                self.explain(Rect::new(x, y, 0.0, 4.0), &text);
+            }
             Some(Echo::Act { owner, action: Action::Navigate { request, new_tab, replace, .. }, .. }) => {
                 self.navigate_for(index, owner, request, new_tab, replace, true);
             }
@@ -757,6 +765,18 @@ impl Browser {
             .enumerate()
             .map(|(at, (label, marked))| Row { marked: *marked, ..Row::new(label, "", Command::Choose(page, node, at)) });
         self.popup = Some(Popup::new(Kind::Select, anchor, anchor.w.max(140.0), rows.collect(), self.size));
+        self.redraw = true;
+    }
+
+    fn explain(&mut self, anchor: Rect, text: &str) {
+        let is_busy = self.typing || self.popup.as_ref().is_some_and(|popup| popup.kind != Kind::Note);
+        if is_busy {
+            return;
+        }
+
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let width = draw::note_width(&text).min(self.size.0 - 12.0);
+        self.popup = Some(Popup::new(Kind::Note, anchor, width, vec![Row::note(&text, "")], self.size));
         self.redraw = true;
     }
 

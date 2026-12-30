@@ -289,6 +289,7 @@ pub struct Status {
 pub enum Action {
     Navigate { request: Request, new_tab: bool, replace: bool, up: bool },
     Choose { node: NodeId, area: Rect, options: Vec<(String, bool)> },
+    Explain { area: Rect, text: String },
     Address { url: Url, replace: bool },
     Travel(i32),
 }

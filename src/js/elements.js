@@ -133,12 +133,77 @@ function reflect(Class, kinds) {
     }
 }
 
+const neverMissing = /^(hidden|range|color|submit|image|reset|button|file)$/;
+const plainText = /^(text|search|url|tel|email|password)$/;
+const isEmail = (text) => /^[^\s@]+@[^\s@]+$/.test(text.trim());
+
+const isOff = (element) => {
+    let set = element.closest('fieldset[disabled]');
+    while(set) {
+        const legend = [...set.children].find((child) => child.localName === 'legend');
+        if(!legend || !legend.contains(element)) {
+            return true;
+        }
+
+        set = set.parentElement?.closest('fieldset[disabled]');
+    }
+
+    return element.disabled;
+};
+
+const radioGroup = (element) => {
+    const { name, form } = element;
+    if(!name) {
+        return [element];
+    }
+
+    const others = form ? native.fields(form.__id).map(wrap) : [...element.getRootNode().querySelectorAll('input')].filter((other) => !other.form);
+
+    return others.filter((other) => other.type === 'radio' && other.name === name);
+};
+
+const isUnanswered = (element, value) => {
+    const { type } = element;
+    if(type === 'radio') {
+        const group = radioGroup(element);
+
+        return group.some((other) => other.hasAttribute('required')) && !group.some((other) => other.checked);
+    }
+
+    if(!element.hasAttribute('required') || neverMissing.test(type)) {
+        return false;
+    }
+
+    if(element.localName === 'select') {
+        const [first] = element.options;
+        const [chosen] = element.selectedOptions;
+        const hasPrompt = !element.multiple && element.size < 2 && first?.value === '' && first.parentNode === element;
+
+        return !chosen || hasPrompt && chosen === first;
+    }
+
+    return type === 'checkbox' ? !element.checked : !value;
+};
+
+const isMismatched = (element, value) => {
+    const pattern = element.getAttribute('pattern');
+    if(!pattern || !value || element.localName !== 'input' || !plainText.test(element.type)) {
+        return false;
+    }
+
+    try {
+        return !new RegExp('^(?:' + pattern + ')$', 'v').test(value);
+    } catch {
+        return false;
+    }
+};
+
 const validity = (element) => {
     const value = element.value ?? '';
-    const isMissing = element.hasAttribute('required') && (/^(checkbox|radio)$/.test(element.type) ? !element.checked : !value);
-    const isWrongType = !!value && (element.type === 'email' && !/^[^\s@]+@[^\s@]+$/.test(value) || element.type === 'url' && !URL.canParse(value));
-    const pattern = element.getAttribute('pattern');
-    const isMismatch = !!value && !!pattern && !new RegExp('^(?:' + pattern + ')$', 'u').test(value);
+    const isMissing = element.willValidate && isUnanswered(element, value);
+    const emails = element.type === 'email' && value ? element.hasAttribute('multiple') ? value.split(',') : [value] : [];
+    const isWrongType = !emails.every(isEmail) || element.type === 'url' && !!value && !URL.canParse(value.trim());
+    const isMismatch = isMismatched(element, value);
     const customError = !!element.__problem;
 
     return {
@@ -148,23 +213,62 @@ const validity = (element) => {
     };
 };
 
+const problemOf = (element) => {
+    const { valid, valueMissing, typeMismatch, patternMismatch } = validity(element);
+    if(valid || !element.willValidate) {
+        return '';
+    }
+
+    if(element.__problem) {
+        return element.__problem;
+    }
+
+    if(valueMissing) {
+        const wanted = { checkbox: 'Please tick this box.', radio: 'Please choose one of these.' };
+
+        return wanted[element.type] || (element.localName === 'select' ? 'Please choose from the list.' : 'Please fill in this field.');
+    }
+
+    if(typeMismatch) {
+        return element.type === 'email' ? 'Please enter an email address.' : 'Please enter a full web address.';
+    }
+
+    return patternMismatch && element.title ? 'Please match the format: ' + element.title : 'Please check this field.';
+};
+
+const findFaults = (fields) => {
+    const faults = fields.filter((field) => field.willValidate && !validity(field).valid);
+    const untold = faults.filter((field) => field.dispatchEvent(new Event('invalid', { cancelable: true })));
+
+    return { isValid: !faults.length, untold };
+};
+
+const reportFaults = (fields) => {
+    const { isValid, untold } = findFaults(fields);
+    const first = untold.find((field) => native.hasBox(field.__id));
+    if(first) {
+        first.focus();
+        native.reveal(first.__id, 'needed', 'nearest');
+        native.explain(first.__id, problemOf(first) || 'Please check this field.');
+    }
+
+    return isValid;
+};
+
 const fieldMembers = {
-    form: { get() { return this.closest('form'); } },
+    form: { get() { return document.getElementById(this.getAttribute('form') || '') || this.closest('form'); } },
     labels: { get() { return document.querySelectorAll('label[for="' + CSS.escape(this.id) + '"]'); } },
     validity: { get() { return validity(this); } },
-    willValidate: { get() { return !this.disabled; } },
-    validationMessage: { get() { return this.__problem || (this.checkValidity.quiet ? '' : validity(this).valid ? '' : 'Please check this field.'); } },
-    checkValidity: {
-        value() {
-            const { valid } = validity(this);
-            if(!valid) {
-                this.dispatchEvent(new Event('invalid', { cancelable: true }));
-            }
+    willValidate: {
+        get() {
+            const isFixed = /^(input|textarea)$/.test(this.localName) && this.hasAttribute('readonly');
 
-            return valid;
+            return !isFixed && !/^(hidden|button|reset)$/.test(this.type) && !isOff(this) && !this.closest('datalist');
         }
     },
-    reportValidity: { value() { return this.checkValidity(); } },
+    validationMessage: { get() { return problemOf(this); } },
+    checkValidity: { value() { return findFaults([this]).isValid; } },
+    reportValidity: { value() { return reportFaults([this]); } },
     setCustomValidity: { value(text) { keep(this, '__problem', String(text)); } }
 };
 for(const member of Object.values(fieldMembers)) {
@@ -301,10 +405,15 @@ class HTMLFormElement extends HTMLElement {
 
     get length() { return this.elements.length; }
     submit() { native.submit(this.__id); }
-    checkValidity() { return this.elements.every((field) => !field.checkValidity || field.checkValidity()); }
-    reportValidity() { return this.checkValidity(); }
+    checkValidity() { return findFaults(native.fields(this.__id).map(wrap)).isValid; }
+    reportValidity() { return reportFaults(native.fields(this.__id).map(wrap)); }
 
     requestSubmit(submitter) {
+        const isLoose = this.noValidate || !!submitter && submitter.hasAttribute('formnovalidate');
+        if(!isLoose && !this.reportValidity()) {
+            return;
+        }
+
         if(this.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter: submitter || null }))) {
             native.submit(this.__id);
         }

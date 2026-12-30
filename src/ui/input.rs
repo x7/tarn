@@ -233,7 +233,12 @@ impl Browser {
         self.redraw = true;
     }
 
+    fn drop_note(&mut self) {
+        self.popup.take_if(|popup| popup.kind == Kind::Note);
+    }
+
     fn wheeled(&mut self, delta: MouseScrollDelta) {
+        self.drop_note();
         let (dx, dy, smooth) = match delta {
             MouseScrollDelta::LineDelta(x, y) => (-x * NOTCH, -y * NOTCH, true),
             MouseScrollDelta::PixelDelta(at) => (-at.x as f32 / self.scale, -at.y as f32 / self.scale, false),
@@ -284,6 +289,10 @@ impl Browser {
     }
 
     fn clicked(&mut self, state: ElementState, button: MouseButton) {
+        if state == ElementState::Pressed {
+            self.drop_note();
+        }
+
         let target = self.target_at(self.pointer.0, self.pointer.1);
         self.caret_since = Instant::now();
         self.redraw = true;
@@ -663,6 +672,7 @@ impl Browser {
     }
 
     fn key(&mut self, event: &KeyEvent) {
+        self.drop_note();
         self.caret_since = Instant::now();
         self.redraw = true;
         if self.popup.is_some() && self.popup_key(event) {
@@ -887,6 +897,7 @@ impl Browser {
     }
 
     fn insert(&mut self, text: &str) {
+        self.drop_note();
         if let Some(edit) = self.field() {
             edit.insert(&text.replace(['\n', '\r'], " "));
             self.field_changed();

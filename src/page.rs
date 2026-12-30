@@ -1628,13 +1628,17 @@ impl Page {
         None
     }
 
-    pub fn reset_form(&mut self, form: NodeId) {
+    pub fn fields_of(&self, form: NodeId) -> Vec<NodeId> {
         let root = self.dom.root_of(form);
         let is_field = |node: &NodeId| {
             matches!(self.dom.node(*node).tag(), "input" | "select" | "textarea") && self.form_of(*node) == Some(form)
         };
-        let fields: Vec<NodeId> = self.dom.descendants(root).filter(is_field).collect();
-        for field in fields {
+
+        self.dom.descendants(root).filter(is_field).collect()
+    }
+
+    pub fn reset_form(&mut self, form: NodeId) {
+        for field in self.fields_of(form) {
             for node in self.options(field).into_iter().chain([field]) {
                 if let Some(element) = self.dom.element_mut(node) {
                     element.forget_answer();
@@ -1894,7 +1898,27 @@ impl Page {
         typed.map(str::to_string).unwrap_or_else(|| self.dom.text_content(node))
     }
 
+    fn may_submit(&mut self, form: NodeId, submitter: Option<NodeId>) -> bool {
+        let has = |node: NodeId, name: &str| self.dom.element(node).is_some_and(|element| element.has_attr(name));
+        if has(form, "novalidate") || submitter.is_some_and(|button| has(button, "formnovalidate")) {
+            return true;
+        }
+
+        let has_rule = |field: &NodeId| {
+            let is_typed = self.dom.element(*field).is_some_and(|element| matches!(element.input_type(), "email" | "url"));
+
+            is_typed || has(*field, "required") || has(*field, "pattern")
+        };
+        let has_rules = self.fields_of(form).iter().any(has_rule);
+
+        self.review_form(form, has_rules)
+    }
+
     pub(crate) fn submit(&mut self, form: NodeId, submitter: Option<NodeId>) -> Option<Action> {
+        if !self.may_submit(form, submitter) {
+            return None;
+        }
+
         let detail = serde_json::json!({ "bubbles": true, "cancelable": true, "submitter": submitter.map_or(0, NodeId::raw) });
         match self.send_event(Some(form), "SubmitEvent", "submit", detail) {
             true => self.send_form(form, submitter),

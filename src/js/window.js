@@ -369,6 +369,7 @@ const hooks = {
         return runFrame();
     },
     focusMoved,
+    reviewForm(id) { return HTMLFormElement.prototype.reportValidity.call(wrap(id)); },
     finishDialog(id, value) { wrap(id).closest('dialog')?.close(value); },
     fullscreen: fullscreenChanged,
     travel(isHash, oldURL, newURL) {

@@ -1,7 +1,7 @@
 use url::Url;
 
 use super::pen::{Icon, Ink, Pen, shape};
-use super::popup::{Kind, Popup};
+use super::popup::{Kind, PAD, Popup};
 use super::shape::{STRIP, TOP, Target};
 use super::theme::{DARK, LIGHT, Theme};
 use super::{Browser, megabytes};
@@ -21,6 +21,10 @@ fn ink(size: f32, color: Color) -> Ink {
 
 fn strong(size: f32, color: Color) -> Ink {
     Ink { size, weight: MEDIUM, color }
+}
+
+pub fn note_width(text: &str) -> f32 {
+    shape(text, SMALL, REGULAR).width + PAD * 2.0 + 22.0
 }
 
 fn is_deceptive(ch: char) -> bool {

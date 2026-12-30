@@ -469,6 +469,98 @@ fn forms_go_back_to_how_they_started() {
 }
 
 #[test]
+fn forms_wait_for_the_answers_they_need() {
+    let sent = |page: &mut Page, id: &str| {
+        let button = find(page, id);
+        let action = page.activate(button, false);
+        let notes = page.take_actions().into_iter().filter_map(|action| match action {
+            Action::Explain { text, area } => Some(format!("{text} {}", area.y)),
+            _ => None,
+        });
+        let notes = notes.collect::<Vec<_>>().join(", ");
+        match action {
+            Some(Action::Navigate { request, .. }) => format!("sent {}{notes}", request.url.query().unwrap_or("")),
+            _ => notes,
+        }
+    };
+    let field = |markup: &str, script: &str| {
+        let mut page = open(&format!("<form id=form>{markup}<button id=send></button></form>"));
+        if !script.is_empty() {
+            page.run_source(script);
+        }
+
+        sent(&mut page, "send")
+    };
+
+    let name = "<input id=a name=a required style='position:absolute;top:50px'>";
+    assert_eq!(field(name, ""), "Please fill in this field. 50");
+    assert_eq!(field(name, "a.value = 'x'"), "sent a=x");
+    assert_eq!(field(&format!("{name}<input id=b name=b required>"), "a.value = 'x'; b.style.display = 'none'"), "");
+    assert_eq!(field(&name.replace("50px", "3000px;height:30px;box-sizing:border-box"), ""), "Please fill in this field. 570");
+
+    let waits = [
+        "<textarea name=a required></textarea>",
+        "<input type=checkbox name=a required>",
+        "<input type=radio name=a><input type=radio name=a required>",
+        "<select name=a required><option value=''>Pick one<option>x</select>",
+        "<select name=a required multiple><option>x</select>",
+        "<select name=a required></select>",
+        "<input type=email name=a value=nobody>",
+        "<input type=url name=a value=example.com>",
+        "<input name=a pattern='[0-9]{3}' value=12>",
+        "<fieldset disabled><legend><input name=a required></legend></fieldset>",
+    ];
+    for markup in waits {
+        let told = field(markup, "");
+        assert!(told.starts_with("Please "), "{markup}: {told}");
+    }
+
+    let goes = [
+        "<input required disabled>",
+        "<input required readonly>",
+        "<fieldset disabled><legend></legend><input required></fieldset>",
+        "<input type=hidden required>",
+        "<input type=range required>",
+        "<input type=file required>",
+        "<input type=radio name=a required><input type=radio name=a checked>",
+        "<select required><option>x</select>",
+        "<select required><option>x<option value='' selected>none</select>",
+        "<input type=email value=' me@example.com '>",
+        "<input type=email multiple value='a@example.com, b@example.com'>",
+        "<input pattern='[0-9]{3}'>",
+        "<input pattern='[' value=12>",
+    ];
+    for markup in goes {
+        let told = field(markup, "");
+        assert!(told.starts_with("sent "), "{markup}: {told}");
+    }
+
+    let form = "<form id=form><input id=a name=a required><button id=send></button><button id=skip formnovalidate></button></form><p id=told></p>";
+    let mut page = open(form);
+    assert_eq!(sent(&mut page, "skip"), "sent a=");
+    page.run_source(
+        "form.onsubmit = () => { told.textContent += 'submit '; };\
+         a.oninvalid = (event) => { told.textContent += 'invalid '; event.preventDefault(); }; form.requestSubmit(); form.requestSubmit(skip)",
+    );
+    assert_eq!(text(&page, "told"), "invalid submit ");
+    assert_eq!(sent(&mut page, "send"), "");
+    assert_eq!(text(&page, "told"), "invalid submit invalid ");
+    page.run_source("form.noValidate = true");
+    assert_eq!(sent(&mut page, "send"), "sent a=");
+
+    let mut page = open(form);
+    page.run_source("a.value = 'x'; a.setCustomValidity('Taken')");
+    assert!(sent(&mut page, "send").starts_with("Taken "));
+    page.run_source("a.setCustomValidity('')");
+    assert_eq!(sent(&mut page, "send"), "sent a=x");
+    page.run_source("a.value = ''");
+    page.take_actions();
+    let input = find(&page, "a");
+    page.set_focus(Some(input));
+    assert!(page.enter().is_none());
+}
+
+#[test]
 fn pages_reload_themselves() {
     let asked = |script: &str| {
         let mut page = open("<p id=part>");

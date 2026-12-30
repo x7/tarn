@@ -252,7 +252,7 @@ impl RemotePage {
             }
             Action::Navigate { up: true, .. } if !embed.allows("allow-top-navigation") && !embed.allows("allow-top-navigation-by-user-activation") => None,
             Action::Navigate { new_tab: true, .. } if !embed.allows("allow-popups") => None,
-            Action::Navigate { .. } | Action::Choose { .. } => Some(Echo::Act { page, owner, action }),
+            Action::Navigate { .. } | Action::Choose { .. } | Action::Explain { .. } => Some(Echo::Act { page, owner, action }),
             _ => None,
         }
     }
