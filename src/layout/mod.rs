@@ -18,7 +18,7 @@ use crate::canvas::{Color, Rect};
 use crate::dom::{Dom, NodeId};
 use crate::style::{StyleEngine, Viewport};
 
-pub use build::{image_url, option_value, selected_option, selected_options};
+pub use build::{image_url, is_barred, option_value, selected_option, selected_options};
 pub use build::image_source;
 pub use position::holds_absolute;
 pub use inline::is_emoji;

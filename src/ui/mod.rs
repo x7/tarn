@@ -27,7 +27,7 @@ use crate::forge::CODE_CACHE;
 use crate::edit::TextEdit;
 use crate::host::{Event, Host, may_open};
 use crate::memory::{give_back, process_bytes};
-use crate::messages::{Action, FromPage, Input, Opening, SPARE_IDS};
+use crate::messages::{Action, Choice, FromPage, Input, Opening, SPARE_IDS};
 use crate::net::{self, Mode, Request, Response};
 use crate::page::can_show;
 use crate::embeds::{Echo, Keeper};
@@ -759,11 +759,12 @@ impl Browser {
         self.redraw = true;
     }
 
-    fn choose_from(&mut self, page: u64, node: NodeId, anchor: Rect, options: Vec<(String, bool)>) {
-        let rows = options
-            .iter()
-            .enumerate()
-            .map(|(at, (label, marked))| Row { marked: *marked, ..Row::new(label, "", Command::Choose(page, node, at)) });
+    fn choose_from(&mut self, page: u64, node: NodeId, anchor: Rect, options: Vec<Choice>) {
+        let rows = options.iter().enumerate().map(|(at, choice)| Row {
+            marked: choice.is_selected,
+            command: (!choice.is_barred).then_some(Command::Choose(page, node, at)),
+            ..Row::note(&choice.label, "")
+        });
         self.popup = Some(Popup::new(Kind::Select, anchor, anchor.w.max(140.0), rows.collect(), self.size));
         self.redraw = true;
     }

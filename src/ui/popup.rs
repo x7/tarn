@@ -93,6 +93,7 @@ impl Popup {
         if kind == Kind::Select {
             popup.hover = popup.rows.iter().position(|row| row.marked).map(|index| (index, 0));
             popup.reveal();
+            popup.hover.take_if(|(row, _)| popup.rows[*row].command.is_none());
         }
 
         popup
@@ -179,5 +180,27 @@ impl Popup {
         if rect.bottom() > self.area.bottom() - PAD {
             self.wheel(rect.bottom() - self.area.bottom() + PAD);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Kind, PAD, Popup, ROW, Row};
+    use super::Command::Find;
+    use crate::canvas::Rect;
+
+    #[test]
+    fn greyed_out_rows_cannot_be_picked() {
+        let rows = vec![Row { marked: true, ..Row::note("Pick one", "") }, Row::new("blue", "", Find), Row::note("red", ""), Row::new("green", "", Find)];
+        let mut popup = Popup::new(Kind::Select, Rect::new(10.0, 10.0, 200.0, 20.0), 200.0, rows, (800.0, 600.0));
+        assert_eq!(popup.hover, None);
+        let row_at = |row: usize| popup.at(20.0, popup.area.y + PAD + ROW * (row as f32 + 0.5));
+        assert_eq!([0, 1, 2, 3].map(row_at), [None, Some((1, 0)), None, Some((3, 0))]);
+        let mut steps = || {
+            popup.step(false);
+
+            popup.hover
+        };
+        assert_eq!([steps(), steps(), steps()], [Some((1, 0)), Some((3, 0)), Some((1, 0))]);
     }
 }

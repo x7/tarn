@@ -286,9 +286,16 @@ pub struct Status {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+pub struct Choice {
+    pub label: String,
+    pub is_selected: bool,
+    pub is_barred: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
 pub enum Action {
     Navigate { request: Request, new_tab: bool, replace: bool, up: bool },
-    Choose { node: NodeId, area: Rect, options: Vec<(String, bool)> },
+    Choose { node: NodeId, area: Rect, options: Vec<Choice> },
     Explain { area: Rect, text: String },
     Address { url: Url, replace: bool },
     Travel(i32),

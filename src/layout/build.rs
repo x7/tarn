@@ -725,18 +725,22 @@ pub fn option_value(dom: &crate::dom::Dom, option: NodeId) -> String {
     value.unwrap_or_else(|| dom.text_content(option).split_ascii_whitespace().collect::<Vec<_>>().join(" "))
 }
 
+pub fn is_barred(dom: &crate::dom::Dom, option: NodeId) -> bool {
+    let is_off = |node: NodeId| dom.element(node).is_some_and(|element| element.has_attr("disabled"));
+
+    is_off(option) || dom.closest(option, |element| element.tag() == "optgroup").is_some_and(is_off)
+}
+
 pub fn selected_option(dom: &crate::dom::Dom, select: NodeId) -> Option<NodeId> {
     let options: Vec<_> = dom.descendants(select).filter(|node| dom.node(*node).tag() == "option").collect();
-    let wanted = dom.element(select)?.form_value.as_deref();
+    let choice_of = |node: NodeId| dom.element(node).and_then(|element| element.picked);
+    let picked = options.iter().copied().rfind(|option| dom.element(*option).is_some_and(|element| element.is_picked()));
+    let was_emptied = choice_of(select) == Some(false) && options.iter().all(|option| choice_of(*option).is_some());
+    if picked.is_some() || was_emptied {
+        return picked;
+    }
 
-    options
-        .iter()
-        .copied()
-        .find(|option| match wanted {
-            Some(wanted) => option_value(dom, *option) == wanted,
-            None => dom.element(*option).is_some_and(|element| element.has_attr("selected")),
-        })
-        .or_else(|| options.first().copied())
+    options.into_iter().find(|option| !is_barred(dom, *option))
 }
 
 pub fn selected_options(dom: &crate::dom::Dom, select: NodeId) -> Vec<NodeId> {

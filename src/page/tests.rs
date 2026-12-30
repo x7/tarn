@@ -427,6 +427,58 @@ fn options_can_have_line_breaks_around_their_text() {
 }
 
 #[test]
+fn greyed_out_options_are_never_the_answer() {
+    let sent = |options: &str, script: &str| {
+        let mut page = open(&format!("<form id=form><select id=list name=s>{options}</select></form><p id=told></p>"));
+        if !script.is_empty() {
+            page.run_source(script);
+        }
+
+        page.run_source("told.textContent = list.selectedIndex + ' ' + list.value");
+        let entries = page.form_entries(find(&page, "form"), None);
+
+        format!("{} {:?}", text(&page, "told"), entries.into_iter().map(|entry| entry.1).collect::<Vec<_>>())
+    };
+    let prompt = "<option disabled selected>Pick one<option>blue<option>red";
+    assert_eq!(sent(prompt, ""), "0 Pick one []");
+    assert_eq!(sent(&prompt.replace(" selected", ""), ""), "1 blue [\"blue\"]");
+    assert_eq!(sent("<optgroup disabled><option>a</optgroup><option>b", ""), "1 b [\"b\"]");
+    assert_eq!(sent("<option disabled>a", ""), "-1  []");
+    assert_eq!(sent("<option>a<option selected>b<option selected>c", ""), "2 c [\"c\"]");
+    assert_eq!(sent(prompt, "list.value = 'red'"), "2 red [\"red\"]");
+    assert_eq!(sent(prompt, "list.value = 'red'; list.value = 'Pick one'"), "0 Pick one []");
+    assert_eq!(sent(prompt, "list.value = 'nothing like it'"), "-1  []");
+    assert_eq!(sent(prompt, "list.selectedIndex = -1"), "-1  []");
+    assert_eq!(sent(prompt, "list.selectedIndex = -1; list.add(new Option('green'))"), "1 blue [\"blue\"]");
+    assert_eq!(sent(prompt, "list.value = 'red'; list.remove(2)"), "1 blue [\"blue\"]");
+    assert_eq!(sent(prompt, "list.value = 'red'; form.reset()"), "0 Pick one []");
+    assert_eq!(sent("<option>a<option>b", "list.options[0].disabled = true"), "0 a []");
+    assert_eq!(sent("<option disabled>a<option>b", "list.options[0].disabled = false"), "1 b [\"b\"]");
+
+    let mut page = open(&format!("<form id=form><select id=list name=s>{prompt}</select></form>"));
+    let (form, list) = (find(&page, "form"), find(&page, "list"));
+    page.choose(list, 2);
+    page.choose(list, 0);
+    assert_eq!(page.form_entries(form, None), [("s".to_string(), "red".to_string())]);
+}
+
+#[test]
+fn options_with_the_same_value_stay_apart() {
+    let mut page = open("<form id=form><select id=list name=s><option value='' disabled selected>Pick one<option value=''>None<option value=1>a<option value=1>b</select></form><p id=told></p>");
+    let (form, list) = (find(&page, "form"), find(&page, "list"));
+    let mut picked = |index: usize| {
+        page.choose(list, index);
+        page.run_source("told.textContent = list.selectedIndex");
+
+        (text(&page, "told"), page.form_entries(form, None).into_iter().map(|entry| entry.1).collect::<Vec<_>>())
+    };
+    assert_eq!(picked(1), ("1".to_string(), vec![String::new()]));
+    assert_eq!(picked(3), ("3".to_string(), vec!["1".to_string()]));
+    page.run_source("list.options[2].selected = true; told.textContent = list.selectedIndex; list.selectedIndex = 3; told.textContent += list.selectedIndex");
+    assert_eq!(text(&page, "told"), "23");
+}
+
+#[test]
 fn forms_go_back_to_how_they_started() {
     let form = "<form id=form><input id=typed name=t value=old><textarea id=long name=l>first</textarea>\
                 <input id=box type=checkbox name=b checked><input type=radio name=r value=1 checked><input id=two type=radio name=r value=2>\

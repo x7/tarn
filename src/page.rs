@@ -24,7 +24,7 @@ use crate::edit::{Motion, TextEdit, erasure_for, motion_for, word_at};
 use crate::images::ImageStore;
 use crate::layout::{self, BoxId, Kind, Layout};
 use crate::host::may_open;
-use crate::messages::{Action, Framing, KeyPress, Opening, Pointer, Purpose};
+use crate::messages::{Action, Choice, Framing, KeyPress, Opening, Pointer, Purpose};
 use crate::net::{self, Fence, Mode, Policy, Request, Response, Trust};
 use crate::realms::{self, Family, by_id};
 use crate::paint::{Highlight, Painter, caret_spot};
@@ -1767,7 +1767,7 @@ impl Page {
             .map(|option| {
                 let label = self.dom.text_content(option).split_whitespace().collect::<Vec<_>>().join(" ");
 
-                (label, selected.contains(&option))
+                Choice { label, is_selected: selected.contains(&option), is_barred: layout::is_barred(&self.dom, option) }
             })
             .collect();
 
@@ -1776,12 +1776,6 @@ impl Page {
 
     pub(crate) fn takes_many(&self, node: NodeId) -> bool {
         self.dom.element(node).is_some_and(|element| element.takes_many())
-    }
-
-    fn is_barred(&self, option: NodeId) -> bool {
-        let is_off = |node: NodeId| self.dom.element(node).is_some_and(|element| element.has_attr("disabled"));
-
-        is_off(option) || self.dom.closest(option, |element| element.tag() == "optgroup").is_some_and(is_off)
     }
 
     pub(crate) fn options(&self, select: NodeId) -> Vec<NodeId> {
@@ -1793,21 +1787,13 @@ impl Page {
     }
 
     pub fn choose(&mut self, select: NodeId, index: usize) {
-        let Some(option) = self.options(select).get(index).copied() else {
+        let Some(option) = self.options(select).get(index).copied().filter(|option| !layout::is_barred(&self.dom, *option)) else {
             return;
         };
 
-        if self.takes_many(select) {
-            if self.is_barred(option) {
-                return;
-            }
-
-            self.pick(option, !self.is_selected(option));
-        } else {
-            let value = self.option_value(option);
-            if let Some(element) = self.dom.element_mut(select) {
-                element.form_value = Some(value.into());
-            }
+        match self.takes_many(select) {
+            true => self.pick(option, !self.is_selected(option)),
+            false => self.pick_only(select, Some(option)),
         }
 
         self.edited = true;
@@ -1819,6 +1805,10 @@ impl Page {
 
     pub fn change_attr(&mut self, node: NodeId, name: &str, value: Option<&str>) {
         self.films.is_due |= self.dom.node(node).tag() == "iframe";
+        if name == "disabled" && matches!(self.dom.node(node).tag(), "option" | "optgroup") {
+            self.keep_choice(node);
+        }
+
         self.styles.snapshot(&self.dom, node, Some(name));
         self.set_plain_attr(node, name, value);
         let restyles_itself = matches!(name, "style" | "width" | "height" | "align" | "bgcolor" | "color" | "size");
@@ -1865,18 +1855,14 @@ impl Page {
                 continue;
             };
 
-            if element.takes_many() {
-                let chosen = layout::selected_options(&self.dom, node).into_iter().filter(|option| !self.is_barred(*option));
+            if element.tag() == "select" {
+                let chosen = layout::selected_options(&self.dom, node).into_iter().filter(|option| !layout::is_barred(&self.dom, *option));
                 entries.extend(chosen.map(|option| (name.to_string(), self.option_value(option))));
                 continue;
             }
 
             let checked = element.state.contains(ElementState::CHECKED);
             let value = match element.tag() {
-                "select" => match layout::selected_option(&self.dom, node) {
-                    Some(option) => self.option_value(option),
-                    None => continue,
-                },
                 "textarea" => self.textarea_value(node).replace('\n', "\r\n"),
                 _ if element.is_checkable() && !checked => continue,
                 _ if element.is_checkable() => element.attr("value").unwrap_or("on").to_string(),

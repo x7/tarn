@@ -481,13 +481,9 @@ impl Page {
     }
 
     pub fn set_field(&mut self, node: NodeId, value: &str) {
-        if self.takes_many(node) {
-            let options = self.options(node);
-            let wanted = options.iter().copied().find(|option| self.option_value(*option) == value);
-            for option in options {
-                self.pick(option, Some(option) == wanted);
-            }
-
+        if self.dom.node(node).tag() == "select" {
+            let wanted = self.options(node).into_iter().find(|option| self.option_value(*option) == value);
+            self.pick_only(node, wanted);
             return;
         }
 
@@ -538,13 +534,29 @@ impl Page {
     }
 
     pub fn pick(&mut self, option: NodeId, on: bool) {
-        if let Some(element) = self.dom.element_mut(option) {
-            element.picked = Some(on);
-        }
+        let Some(element) = self.dom.element_mut(option).filter(|element| element.picked != Some(on)) else {
+            return;
+        };
 
+        element.picked = Some(on);
         if self.is_connected(option) {
             self.restyle = true;
             self.damage = Damage::Relayout;
+        }
+    }
+
+    pub fn pick_only(&mut self, select: NodeId, wanted: Option<NodeId>) {
+        for option in self.options(select) {
+            self.pick(option, Some(option) == wanted);
+        }
+
+        self.pick(select, wanted.is_some());
+    }
+
+    pub(crate) fn keep_choice(&mut self, option: NodeId) {
+        let list = self.dom.closest(option, |element| element.tag() == "select").filter(|list| !self.takes_many(*list));
+        if let Some(chosen) = list.and_then(|list| layout::selected_option(&self.dom, list)) {
+            self.pick(chosen, true);
         }
     }
 
