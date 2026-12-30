@@ -1785,9 +1785,7 @@ impl Page {
     }
 
     pub(crate) fn option_value(&self, option: NodeId) -> String {
-        let value = self.dom.element(option).and_then(|element| element.attr("value")).map(str::to_string);
-
-        value.unwrap_or_else(|| self.dom.text_content(option).trim().to_string())
+        layout::option_value(&self.dom, option)
     }
 
     pub fn choose(&mut self, select: NodeId, index: usize) {

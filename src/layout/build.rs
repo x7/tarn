@@ -719,16 +719,21 @@ pub fn control_text(dom: &crate::dom::Dom, node: NodeId, element: &Element) -> O
     }
 }
 
+pub fn option_value(dom: &crate::dom::Dom, option: NodeId) -> String {
+    let value = dom.element(option).and_then(|element| element.attr("value")).map(str::to_string);
+
+    value.unwrap_or_else(|| dom.text_content(option).split_ascii_whitespace().collect::<Vec<_>>().join(" "))
+}
+
 pub fn selected_option(dom: &crate::dom::Dom, select: NodeId) -> Option<NodeId> {
     let options: Vec<_> = dom.descendants(select).filter(|node| dom.node(*node).tag() == "option").collect();
     let wanted = dom.element(select)?.form_value.as_deref();
-    let value_of = |node: NodeId| dom.element(node).and_then(|option| option.attr("value"));
 
     options
         .iter()
         .copied()
         .find(|option| match wanted {
-            Some(wanted) => value_of(*option).map_or(dom.text_content(*option) == wanted, |value| value == wanted),
+            Some(wanted) => option_value(dom, *option) == wanted,
             None => dom.element(*option).is_some_and(|element| element.has_attr("selected")),
         })
         .or_else(|| options.first().copied())

@@ -412,6 +412,21 @@ fn lists_of_many_send_every_choice() {
 }
 
 #[test]
+fn options_can_have_line_breaks_around_their_text() {
+    let list = "<form id=form><select id=list name=s>\n<option>\n  First\n</option>\n<option>\n  Second\n  one\n</option><option>&nbsp;Inner</option></select></form>\
+                <p id=told></p>";
+    let mut page = open(list);
+    let node = find(&page, "list");
+    page.choose(node, 1);
+    page.run_source("told.textContent = list.selectedIndex + list.value; list.value = 'First'; told.textContent += list.selectedIndex");
+    assert_eq!(text(&page, "told"), "1Second one0");
+    page.run_source("list.options[1].selected = true");
+    assert_eq!(page.form_entries(find(&page, "form"), None), [("s".to_string(), "Second one".to_string())]);
+    page.run_source("list.options[2].selected = true; told.textContent = list.selectedIndex");
+    assert_eq!(text(&page, "told"), "2");
+}
+
+#[test]
 fn forms_go_back_to_how_they_started() {
     let form = "<form id=form><input id=typed name=t value=old><textarea id=long name=l>first</textarea>\
                 <input id=box type=checkbox name=b checked><input type=radio name=r value=1 checked><input id=two type=radio name=r value=2>\

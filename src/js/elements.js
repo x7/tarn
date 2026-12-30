@@ -261,7 +261,7 @@ class HTMLSelectElement extends HTMLElement {
 class HTMLOptionElement extends HTMLElement {
     get value() { return this.getAttribute('value') ?? this.text; }
     set value(value) { this.setAttribute('value', value); }
-    get text() { return this.textContent.trim().replace(/\s+/g, ' '); }
+    get text() { return this.textContent.split(/[\t\n\f\r ]+/).filter(Boolean).join(' '); }
     set text(value) { this.textContent = value; }
     get label() { return this.getAttribute('label') || this.text; }
     get index() { const list = this.closest('select'); return list ? list.options.indexOf(this) : 0; }
