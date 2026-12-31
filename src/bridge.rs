@@ -7,7 +7,7 @@ use url::Url;
 
 use crate::broker;
 use crate::canvas::Rect;
-use crate::dom::{NodeId, ROOT};
+use crate::dom::{Element, NodeId, ROOT};
 use crate::messages::{Action, Answer, FromPage, KeyPress, Parcel, Purpose, Question};
 use crate::natives::{Bytes, Reply, reply, script_call};
 use crate::net::{Request, Response, percent_decode};
@@ -534,6 +534,11 @@ impl Page {
     }
 
     pub fn send_mouse(&mut self, node: NodeId, kind: &str, at: (f32, f32), button: u8, clicks: u32) -> bool {
+        let is_press = matches!(kind, "mousedown" | "mouseup" | "click" | "auxclick" | "dblclick");
+        if is_press && self.dom.closest(node, Element::is_greyed_out).is_some() {
+            return kind == "mousedown";
+        }
+
         let class = match kind.starts_with("pointer") || matches!(kind, "click" | "auxclick" | "contextmenu") {
             true => "PointerEvent",
             false => "MouseEvent",

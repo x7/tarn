@@ -169,6 +169,10 @@ impl Element {
         is_usable || self.is_link() || self.has_attr("tabindex")
     }
 
+    pub fn is_greyed_out(&self) -> bool {
+        matches!(self.tag(), "button" | "input" | "select" | "textarea") && self.state.contains(ElementState::DISABLED)
+    }
+
     pub fn is_submit_button(&self) -> bool {
         match self.tag() {
             "input" => matches!(self.input_type(), "submit" | "image"),

@@ -37,6 +37,10 @@ class HTMLElement extends Element {
     blur() { shiftFocus(this, false); }
 
     click() {
+        if(/^(button|input|select|textarea)$/.test(this.localName) && this.disabled) {
+            return;
+        }
+
         if(/^(checkbox|radio)$/.test(this.type) && this instanceof HTMLInputElement) {
             this.clickBox();
             return;

@@ -521,6 +521,52 @@ fn forms_go_back_to_how_they_started() {
 }
 
 #[test]
+fn greyed_out_controls_ignore_clicks() {
+    let told = |markup: &str, script: &str, tap: bool| {
+        let place = "style='position:absolute;left:0;top:0;width:100px;height:40px;margin:0'";
+        let watch = "for(const kind of ['mousedown', 'mouseup', 'click', 'dblclick']) { addEventListener(kind, () => { told.textContent += kind + ' '; }); }";
+        let mut page = open(&format!("<div>{}</div><p id=told></p><script>{watch}</script>", markup.replace("AT", place)));
+        page.run_source(script);
+        if tap {
+            page.press(50.0, 20.0, 2, false, 0);
+            page.release(50.0, 20.0, false);
+        }
+
+        text(&page, "told")
+    };
+
+    let off = [
+        "<button AT disabled>Pay</button>",
+        "<button AT disabled><b style='display:block;height:40px'>Pay</b></button>",
+        "<input AT type=submit disabled>",
+        "<input AT type=checkbox disabled>",
+        "<input AT disabled>",
+        "<select AT disabled><option>x</select>",
+        "<a href=/away><button AT disabled>Pay</button></a>",
+    ];
+    for markup in off {
+        assert_eq!(told(markup, "", true), "", "{markup}");
+        assert!(told(&markup.replace(" disabled", ""), "", true).starts_with("mousedown mouseup click "), "{markup}");
+    }
+
+    let pay = "<button AT id=pay onclick='this.disabled = true'>Pay</button>";
+    assert_eq!(told(pay, "pay.click(); pay.click()", false), "click ");
+    assert_eq!(told(pay, "pay.click()", true), "click ");
+    assert_eq!(told(pay, "pay.disabled = true; pay.disabled = false", true), "mousedown mouseup click ");
+    assert_eq!(told(pay, "pay.disabled = true; pay.dispatchEvent(new Event('click', { bubbles: true }))", false), "click ");
+    let label = "<label AT for=pay>Pay now</label><button id=pay disabled>Pay</button>";
+    assert_eq!(told(label, "", true), "mousedown mouseup click dblclick ");
+    assert_eq!(told(&label.replace(" disabled", ""), "", true), "mousedown mouseup click click dblclick ");
+
+    let mut page = open("<button id=pay onclick='told.textContent += 1; this.disabled = true'>Pay</button><p id=told></p>");
+    page.run_source("pay.focus()");
+    for _ in 0..2 {
+        page.key(&KeyPress { key: "Enter".into(), ..Default::default() });
+    }
+    assert_eq!(text(&page, "told"), "1");
+}
+
+#[test]
 fn forms_wait_for_the_answers_they_need() {
     let sent = |page: &mut Page, id: &str| {
         let button = find(page, id);
