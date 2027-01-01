@@ -377,6 +377,40 @@ fn form_buttons_choose_where_and_how_to_send() {
 }
 
 #[test]
+fn forms_sent_by_scripts_keep_what_they_held() {
+    let asked = |script: &str| {
+        let mut page = open("<form id=form action=/save method=post><input id=note name=note value=first></form><div id=box></div>");
+        page.run_source(script);
+        let told = page.take_actions().into_iter().map(|action| match action {
+            Action::Navigate { request, new_tab, .. } => {
+                let body = String::from_utf8(request.body.unwrap_or_default()).unwrap();
+
+                format!("{} {} {body} tab={new_tab}", request.method, request.url)
+            }
+            _ => "something else".to_string(),
+        });
+
+        told.collect::<Vec<_>>().join(", ")
+    };
+    let saved = |body: &str| format!("POST https://example.com/save {body} tab=false");
+    assert_eq!(asked("form.submit()"), saved("note=first"));
+    assert_eq!(asked("form.submit(); form.remove()"), saved("note=first"));
+    assert_eq!(asked("note.value = 'typed'; form.submit(); form.reset()"), saved("note=typed"));
+    assert_eq!(asked("note.value = 'typed'; form.requestSubmit(); form.reset()"), saved("note=typed"));
+    assert_eq!(asked("form.submit(); note.value = 'later'"), saved("note=first"));
+    assert_eq!(asked("form.submit(); note.disabled = true"), saved("note=first"));
+    assert_eq!(
+        asked("form.target = '_blank'; form.action = '/print'; form.submit(); form.target = ''; form.action = '/save'"),
+        "POST https://example.com/print note=first tab=true"
+    );
+    let built = "const made = document.createElement('form'); made.method = 'post'; made.action = '/export';\
+                 made.innerHTML = '<input type=hidden name=id value=42>'; ";
+    let exported = "POST https://example.com/export id=42 tab=false";
+    assert_eq!(asked(&format!("{built} document.body.appendChild(made); made.submit(); document.body.removeChild(made)")), exported);
+    assert_eq!(asked(&format!("{built} box.append(made); made.submit(); box.innerHTML = ''")), exported);
+}
+
+#[test]
 fn lists_of_many_send_every_choice() {
     let list = "<form id=form><select id=list name=s multiple><option id=a selected>a<option selected value=B>b<option>c\
                 <option selected disabled>d<optgroup disabled><option selected>e</optgroup></select>\

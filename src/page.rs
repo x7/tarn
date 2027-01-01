@@ -60,6 +60,11 @@ pub(crate) struct SheetSlot {
     pub(crate) stamp: u32,
 }
 
+pub(crate) enum Sending {
+    Dialog(NodeId, Option<String>),
+    Request(String, Box<Request>),
+}
+
 pub(crate) struct Focus {
     node: NodeId,
     edit: Option<TextEdit>,
@@ -1925,14 +1930,29 @@ impl Page {
     }
 
     pub(crate) fn send_form(&mut self, form: NodeId, submitter: Option<NodeId>) -> Option<Action> {
+        let sending = self.fill_form(form, submitter)?;
+
+        self.send_out(sending)
+    }
+
+    pub(crate) fn send_out(&mut self, sending: Sending) -> Option<Action> {
+        match sending {
+            Sending::Dialog(form, value) => {
+                self.finish_dialog(form, value);
+                None
+            }
+            Sending::Request(aim, request) => self.send_to(&aim, *request, false),
+        }
+    }
+
+    pub(crate) fn fill_form(&self, form: NodeId, submitter: Option<NodeId>) -> Option<Sending> {
         let element = self.dom.element(form)?;
         let button = submitter.and_then(|node| self.dom.element(node));
         let chosen = |own: &str, usual: &str| button.and_then(|button| button.attr(own)).or(element.attr(usual)).unwrap_or("");
         let method = chosen("formmethod", "method").to_ascii_lowercase();
         if method == "dialog" {
             let value = button.and_then(|button| button.attr("value")).map(str::to_string);
-            self.finish_dialog(form, value);
-            return None;
+            return Some(Sending::Dialog(form, value));
         }
 
         let aim = chosen("formtarget", "target").to_string();
@@ -1958,7 +1978,7 @@ impl Page {
             false => Request::get(url),
         };
 
-        self.send_to(&aim, Request { policy: self.policy_of(form), ..request }, false)
+        Some(Sending::Request(aim, Box::new(Request { policy: self.policy_of(form), ..request })))
     }
 
     pub(crate) fn set_focus(&mut self, node: Option<NodeId>) {

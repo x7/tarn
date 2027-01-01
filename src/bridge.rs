@@ -11,7 +11,7 @@ use crate::dom::{Element, NodeId, ROOT};
 use crate::messages::{Action, Answer, FromPage, KeyPress, Parcel, Purpose, Question};
 use crate::natives::{Bytes, Reply, reply, script_call};
 use crate::net::{Request, Response, percent_decode};
-use crate::page::Page;
+use crate::page::{Page, Sending};
 use crate::realms;
 use crate::script::Engine;
 use crate::workers::Inbound;
@@ -57,7 +57,7 @@ enum Stage {
 
 enum Queued {
     Click(NodeId),
-    Submit(NodeId),
+    Send(Sending),
     Navigate(String, bool),
     Reload,
 }
@@ -484,7 +484,7 @@ impl Page {
         for queued in std::mem::take(&mut self.scripting.queue) {
             let action = match queued {
                 Queued::Click(node) => self.activate(node, false),
-                Queued::Submit(node) => self.send_form(node, None),
+                Queued::Send(sending) => self.send_out(sending),
                 Queued::Navigate(address, replace) => {
                     self.join(&address).and_then(|url| self.follow(url, false, replace))
                 }
@@ -821,7 +821,8 @@ impl Page {
     }
 
     pub fn queue_submit(&mut self, node: NodeId) {
-        self.scripting.queue.push(Queued::Submit(node));
+        let sending = self.fill_form(node, None);
+        self.scripting.queue.extend(sending.map(Queued::Send));
     }
 
     pub fn queue_navigation(&mut self, address: &str, replace: bool) {
