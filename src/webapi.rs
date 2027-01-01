@@ -104,6 +104,12 @@ impl Page {
     }
 
     fn tree_changed(&mut self, parent: NodeId, edit: Edit) {
+        match edit {
+            Edit::Added(child) if self.dom.node(child).tag() != "legend" => self.settle_sections(child),
+            Edit::Removed { .. } if self.dom.node(parent).tag() != "fieldset" => {}
+            _ => self.settle_sections(parent),
+        }
+
         if parent != ROOT && !self.is_connected(parent) {
             return;
         }
@@ -232,6 +238,7 @@ impl Page {
 
         let edit = self.removal_of(node);
         self.dom.detach(node);
+        self.settle_sections(node);
         self.drop_detached();
         self.tree_changed(parent, edit);
     }

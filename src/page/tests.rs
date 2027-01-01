@@ -567,6 +567,80 @@ fn greyed_out_controls_ignore_clicks() {
 }
 
 #[test]
+fn greyed_out_sections_are_off_as_a_whole() {
+    let sent = |markup: &str, script: &str| {
+        let mut page = open(&format!("<form id=form>{markup}</form><form id=other></form><button id=send form=form></button>"));
+        page.run_source(script);
+        let button = find(&page, "send");
+        match page.activate(button, false) {
+            Some(Action::Navigate { request, .. }) => request.url.query().unwrap_or("").to_string(),
+            _ => "nothing".to_string(),
+        }
+    };
+
+    let card = "<fieldset id=set disabled><p><input id=a name=a value=1></p></fieldset><input id=b name=b value=2>";
+    let same = [
+        ("", "b=2"),
+        ("set.disabled = false", "a=1&b=2"),
+        ("set.disabled = false; set.disabled = true", "b=2"),
+        ("set.append(b)", ""),
+        ("form.append(a)", "b=2&a=1"),
+        ("set.before(...set.childNodes)", "a=1&b=2"),
+        ("set.innerHTML = '<input name=c value=3>'", "b=2"),
+        ("set.insertAdjacentHTML('afterbegin', '<legend><input name=c value=3></legend>')", "c=3&b=2"),
+        ("const top = document.createElement('legend'); top.append(a); set.append(top)", "a=1&b=2"),
+        ("const copy = set.cloneNode(true); set.remove(); form.append(copy)", "b=2"),
+        ("a.disabled = true; a.disabled = false", "b=2"),
+        ("a.disabled = true; set.disabled = false", "b=2"),
+    ];
+    for (script, wanted) in same {
+        assert_eq!(sent(card, script), wanted, "{script}");
+    }
+
+    let legends = "<fieldset id=set disabled><legend id=first><input name=a value=1><fieldset><input name=b value=2></fieldset></legend>\
+                   <legend><input name=c value=3></legend><div><legend><input name=d value=4></legend></div></fieldset>";
+    assert_eq!(sent(legends, ""), "a=1&b=2");
+    assert_eq!(sent(legends, "first.remove()"), "c=3");
+    assert_eq!(sent(&format!("<fieldset disabled>{legends}</fieldset>"), ""), "");
+    let kinds = "<fieldset disabled><textarea name=a>1</textarea><select name=b><option>2</select><input type=checkbox name=c checked></fieldset>";
+    assert_eq!(sent(kinds, ""), "");
+    assert_eq!(sent(&kinds.replace(" disabled", ""), ""), "a=1&b=2&c=on");
+
+    let told = |markup: &str, script: &str, tap: bool| {
+        let place = "style='position:absolute;left:0;top:0;width:100px;height:40px;margin:0'";
+        let mut page = open(&format!("{}<p id=told></p><script>addEventListener('click', () => {{ told.textContent += 'click '; }})</script>", markup.replace("AT", place)));
+        page.run_source(script);
+        page.update();
+        if tap {
+            page.press(50.0, 20.0, 1, false, 0);
+            page.release(50.0, 20.0, false);
+        }
+
+        text(&page, "told")
+    };
+    let pay = "<fieldset id=set disabled><button AT id=pay>Pay</button></fieldset>";
+    assert_eq!(told(pay, "pay.click()", true), "");
+    assert_eq!(told(pay, "set.disabled = false; pay.click()", true), "click click ");
+    assert_eq!(told("<fieldset id=set><button AT id=pay onclick='set.disabled = true'>Pay</button></fieldset>", "pay.click(); pay.click()", true), "click ");
+    assert_eq!(told("<fieldset disabled><legend><button AT id=pay>Pay</button></legend></fieldset>", "", true), "click ");
+    assert_eq!(told("<fieldset disabled><input AT type=checkbox id=box></fieldset>", "box.click(); told.textContent = box.checked + ' '", true), "false ");
+
+    let look = "told.textContent = [getComputedStyle(pay).color, pay.matches(':disabled'), pay.matches(':enabled'), pay.disabled]";
+    assert_eq!(told(pay, look, false), "rgb(128, 128, 128),true,false,false");
+    let back = told(pay, &format!("getComputedStyle(pay).color; set.disabled = false; {look}"), false);
+    assert!(back.ends_with(",false,true,false") && !back.starts_with("rgb(128"), "{back}");
+    let shut = told(&pay.replace(" disabled", ""), &format!("getComputedStyle(pay).color; set.disabled = true; {look}"), false);
+    assert_eq!(shut, "rgb(128, 128, 128),true,false,false");
+
+    let mut page = open("<fieldset disabled><legend><input id=a></legend><input id=b style='position:absolute;left:0;top:200px;width:100px;height:40px;margin:0'></fieldset><p id=told></p>");
+    page.press(50.0, 220.0, 1, false, 0);
+    page.release(50.0, 220.0, false);
+    page.insert_text("x");
+    page.run_source("a.focus(); b.focus(); told.textContent = b.value + document.activeElement.id");
+    assert_eq!(text(&page, "told"), "a");
+}
+
+#[test]
 fn forms_wait_for_the_answers_they_need() {
     let sent = |page: &mut Page, id: &str| {
         let button = find(page, id);

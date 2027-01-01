@@ -478,7 +478,14 @@ fn define_changes(native: &Object) {
         on_node(id, |page, node| page.dom.element(node).and_then(|element| element.name.prefix.as_ref()).map(|prefix| prefix.to_string()))
     });
     define(native, "parseDocument", |text: String| on_page(|page| page.dom.import_document(&text).raw()));
-    define(native, "clone", |id: u32, deep: bool| on_node(id, |page, node| page.dom.clone_node(node, deep).raw()));
+    define(native, "clone", |id: u32, deep: bool| {
+        on_node(id, |page, node| {
+            let copy = page.dom.clone_node(node, deep);
+            page.dom.settle_sections(copy);
+
+            copy.raw()
+        })
+    });
     define(native, "insert", |parent: u32, child: u32, before: u32| {
         on_node(parent, |page, parent| {
             if let Some(child) = NodeId::from_raw(child).filter(|child| page.dom.contains(*child)) {

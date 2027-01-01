@@ -77,6 +77,7 @@ pub struct Element {
     pub animated: Cell<bool>,
     pub form_value: Option<Box<str>>,
     pub picked: Option<bool>,
+    is_shut: bool,
     pub shadow: Option<NodeId>,
     pub assigned: Vec<NodeId>,
 }
@@ -105,6 +106,7 @@ impl Element {
             animated: Cell::new(false),
             form_value: None,
             picked: None,
+            is_shut: false,
             shadow: None,
             assigned: Vec::new(),
         }
@@ -199,7 +201,7 @@ impl Element {
 
     fn refresh_state(&mut self) {
         let interactive = matches!(self.tag(), "input" | "button" | "select" | "textarea" | "option" | "fieldset");
-        let disabled = interactive && self.has_attr("disabled");
+        let disabled = interactive && (self.is_shut || self.has_attr("disabled"));
         self.state.set(ElementState::DISABLED, disabled);
         self.state.set(ElementState::ENABLED, interactive && !disabled);
         self.state.set(ElementState::UNVISITED, self.is_link());
@@ -333,6 +335,7 @@ pub struct Dom {
     pub quirks: QuirksMode,
     pub hosts: Vec<NodeId>,
     pub slots_stale: bool,
+    has_shut_sections: bool,
     pub tag: u32,
 }
 
@@ -346,7 +349,7 @@ impl Dom {
     }
 
     pub fn tagged(tag: u32) -> Dom {
-        let mut dom = Dom { nodes: Vec::new(), ids: Names::default(), names: Names::default(), free: Vec::new(), version: 0, fresh: 0, quirks: QuirksMode::NoQuirks, hosts: Vec::new(), slots_stale: false, tag };
+        let mut dom = Dom { nodes: Vec::new(), ids: Names::default(), names: Names::default(), free: Vec::new(), version: 0, fresh: 0, quirks: QuirksMode::NoQuirks, hosts: Vec::new(), slots_stale: false, has_shut_sections: false, tag };
         dom.push(NodeData::Document);
 
         dom
@@ -382,6 +385,7 @@ impl Dom {
         let parsed = Dom::parse(html);
         let document = self.push(NodeData::Document);
         self.import_children(&parsed, ROOT, document);
+        self.settle_sections(document);
 
         document
     }
@@ -511,6 +515,7 @@ impl Dom {
             element.reset_checked();
         }
 
+        self.settle_sections(ROOT);
         self.nodes.shrink_to_fit();
         self.fresh = 0;
     }
@@ -751,7 +756,50 @@ impl Dom {
         }
 
         element.attr_changed(&key);
+        self.has_shut_sections |= self.is_shut_section(id);
         self.note_names(id, &key, old);
+    }
+
+    fn is_shut_section(&self, id: NodeId) -> bool {
+        self.element(id).is_some_and(|element| element.tag() == "fieldset" && element.has_attr("disabled"))
+    }
+
+    fn is_shut_in(&self, id: NodeId) -> bool {
+        let steps = self.tree_ancestors(id).zip(self.tree_ancestors(id).skip(1));
+        let is_shut_out = |(inner, outer): (NodeId, NodeId)| {
+            self.is_shut_section(outer) && self.children(outer).find(|child| self.node(*child).tag() == "legend") != Some(inner)
+        };
+
+        steps.into_iter().any(is_shut_out)
+    }
+
+    pub fn section_changes(&self, scope: NodeId) -> Vec<NodeId> {
+        if !self.has_shut_sections {
+            return Vec::new();
+        }
+
+        let is_stale = |node: &NodeId| {
+            self.element(*node).is_some_and(|element| {
+                let is_control = matches!(element.tag(), "input" | "button" | "select" | "textarea" | "fieldset");
+
+                is_control && element.is_shut != self.is_shut_in(*node)
+            })
+        };
+
+        self.whole(scope).into_iter().filter(is_stale).collect()
+    }
+
+    pub fn flip_shut(&mut self, id: NodeId) {
+        if let Some(element) = self.element_mut(id) {
+            element.is_shut = !element.is_shut;
+            element.refresh_state();
+        }
+    }
+
+    pub fn settle_sections(&mut self, scope: NodeId) {
+        for node in self.section_changes(scope) {
+            self.flip_shut(node);
+        }
     }
 
     fn name_under(&self, id: NodeId, attr: &str) -> Option<Atom> {

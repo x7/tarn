@@ -174,14 +174,14 @@ function openDialog(dialog, isModal) {
 function runCommand(button) {
     const popover = document.getElementById(button.getAttribute('popovertarget'));
     const action = button.getAttribute('popovertargetaction') || 'toggle';
-    if(popover && !button.disabled) {
+    if(popover && !isOff(button)) {
         popover.togglePopover({ source: button, force: { show: true, hide: false }[action] });
         return true;
     }
 
     const target = document.getElementById(button.getAttribute('commandfor'));
     const command = button.getAttribute('command') || '';
-    if(!target || button.disabled || !target.dispatchEvent(new CommandEvent('command', { command, source: button, cancelable: true }))) {
+    if(!target || isOff(button) || !target.dispatchEvent(new CommandEvent('command', { command, source: button, cancelable: true }))) {
         return !!target;
     }
 

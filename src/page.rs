@@ -1259,6 +1259,14 @@ impl Page {
         self.needs_paint = true;
     }
 
+    pub(crate) fn settle_sections(&mut self, scope: NodeId) {
+        for node in self.dom.section_changes(scope) {
+            self.styles.snapshot(&self.dom, node, None);
+            self.dom.flip_shut(node);
+            self.restyle = true;
+        }
+    }
+
     fn set_chain(&mut self, old: Option<NodeId>, new: Option<NodeId>, flag: ElementState) {
         let chain = |node: Option<NodeId>| -> Vec<NodeId> {
             node.map(|node| self.dom.flat_ancestors(node).collect()).unwrap_or_default()
@@ -1811,6 +1819,10 @@ impl Page {
 
         self.styles.snapshot(&self.dom, node, Some(name));
         self.set_plain_attr(node, name, value);
+        if name == "disabled" {
+            self.settle_sections(node);
+        }
+
         let restyles_itself = matches!(name, "style" | "width" | "height" | "align" | "bgcolor" | "color" | "size");
         if matches!(name, "checked" | "type") {
             let checked = self.dom.element(node).is_some_and(|element| element.is_checkable() && element.has_attr("checked"));

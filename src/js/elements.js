@@ -37,7 +37,7 @@ class HTMLElement extends Element {
     blur() { shiftFocus(this, false); }
 
     click() {
-        if(/^(button|input|select|textarea)$/.test(this.localName) && this.disabled) {
+        if(/^(button|input|select|textarea)$/.test(this.localName) && isOff(this)) {
             return;
         }
 
@@ -141,19 +141,7 @@ const neverMissing = /^(hidden|range|color|submit|image|reset|button|file)$/;
 const plainText = /^(text|search|url|tel|email|password)$/;
 const isEmail = (text) => /^[^\s@]+@[^\s@]+$/.test(text.trim());
 
-const isOff = (element) => {
-    let set = element.closest('fieldset[disabled]');
-    while(set) {
-        const legend = [...set.children].find((child) => child.localName === 'legend');
-        if(!legend || !legend.contains(element)) {
-            return true;
-        }
-
-        set = set.parentElement?.closest('fieldset[disabled]');
-    }
-
-    return element.disabled;
-};
+const isOff = (element) => element.matches(':disabled');
 
 const radioGroup = (element) => {
     const { name, form } = element;
@@ -310,7 +298,7 @@ class HTMLInputElement extends HTMLElement {
     get list() { return document.getElementById(this.getAttribute('list')); }
 
     clickBox() {
-        if(this.disabled) {
+        if(isOff(this)) {
             return;
         }
 
