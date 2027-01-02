@@ -820,8 +820,8 @@ impl Page {
         self.scripting.queue.push(Queued::Click(node));
     }
 
-    pub fn queue_submit(&mut self, node: NodeId) {
-        let sending = self.fill_form(node, None);
+    pub fn queue_submit(&mut self, node: NodeId, submitter: Option<NodeId>) {
+        let sending = self.fill_form(node, submitter.filter(|button| self.dom.contains(*button)));
         self.scripting.queue.extend(sending.map(Queued::Send));
     }
 

@@ -537,7 +537,9 @@ fn define_fields(native: &Object) {
     define(native, "focused", || on_page(|page| raw(page.focused())));
     define(native, "focus", |id: u32, on: bool| on_node(id, |page, node| page.script_focus(node, on)));
     define(native, "click", |id: u32| on_node(id, |page, node| page.queue_click(node)));
-    define(native, "submit", |id: u32| on_node(id, |page, node| page.queue_submit(node)));
+    define(native, "submit", |id: u32, submitter: u32| {
+        on_node(id, |page, node| page.queue_submit(node, NodeId::from_raw(submitter)))
+    });
     define(native, "fields", |id: u32| on_node(id, |page, node| raws(page.fields_of(node))));
     define(native, "explain", |id: u32, text: String| on_node(id, |page, node| page.explain(node, text)));
     define(native, "resetForm", |id: u32| on_node(id, |page, node| page.reset_form(node)));

@@ -411,6 +411,48 @@ fn forms_sent_by_scripts_keep_what_they_held() {
 }
 
 #[test]
+fn scripts_can_choose_the_button_that_sends_a_form() {
+    let asked = |script: &str| {
+        let mut page = open(
+            "<form id=form action=/save method=post><input name=q value=2><button id=drop name=act value=delete formaction=/drop></button>\
+             <button id=look name=act value=look formaction=/look formmethod=get formtarget=_blank></button><button id=plain></button></form>\
+             <button id=far form=form name=act value=far></button>",
+        );
+        page.run_source(script);
+        let told = page.take_actions().into_iter().map(|action| match action {
+            Action::Navigate { request, new_tab, .. } => {
+                let body = String::from_utf8(request.body.unwrap_or_default()).unwrap();
+
+                format!("{} {} {body} tab={new_tab}", request.method, &request.url[url::Position::BeforePath..])
+            }
+            _ => "something else".to_string(),
+        });
+
+        told.collect::<Vec<_>>().join(", ")
+    };
+    let cases = [
+        ("form.requestSubmit(drop)", "POST /drop q=2&act=delete tab=false"),
+        ("form.requestSubmit(look)", "GET /look?q=2&act=look  tab=true"),
+        ("form.requestSubmit(far)", "POST /save q=2&act=far tab=false"),
+        ("form.requestSubmit(plain)", "POST /save q=2 tab=false"),
+        ("form.requestSubmit()", "POST /save q=2 tab=false"),
+        ("form.requestSubmit(null)", "POST /save q=2 tab=false"),
+        ("form.submit()", "POST /save q=2 tab=false"),
+        ("form.requestSubmit(drop); form.remove()", "POST /drop q=2&act=delete tab=false"),
+        ("form.onsubmit = (event) => event.submitter.remove(); form.requestSubmit(drop)", "POST /drop q=2 tab=false"),
+        ("form.onsubmit = () => false; form.requestSubmit(drop)", ""),
+    ];
+    let wrong: Vec<_> = cases.into_iter().map(|(script, right)| (script, right, asked(script))).filter(|(_, right, got)| right != got).collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+
+    let mut page = open("<dialog id=dialog open><form id=pay action=/pay><button id=no value=no formmethod=dialog></button></form></dialog>");
+    page.run_source("pay.requestSubmit(no)");
+    assert!(page.take_actions().is_empty());
+    page.run_source("no.textContent = dialog.open + ' ' + dialog.returnValue");
+    assert_eq!(text(&page, "no"), "false no");
+}
+
+#[test]
 fn lists_of_many_send_every_choice() {
     let list = "<form id=form><select id=list name=s multiple><option id=a selected>a<option selected value=B>b<option>c\
                 <option selected disabled>d<optgroup disabled><option selected>e</optgroup></select>\

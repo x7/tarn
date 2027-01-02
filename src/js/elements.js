@@ -389,7 +389,7 @@ class HTMLFormElement extends HTMLElement {
     }
 
     get length() { return this.elements.length; }
-    submit() { native.submit(this.__id); }
+    submit() { native.submit(this.__id, 0); }
     checkValidity() { return findFaults(native.fields(this.__id).map(wrap)).isValid; }
     reportValidity() { return reportFaults(native.fields(this.__id).map(wrap)); }
 
@@ -400,7 +400,7 @@ class HTMLFormElement extends HTMLElement {
         }
 
         if(this.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter: submitter || null }))) {
-            native.submit(this.__id);
+            native.submit(this.__id, submitter ? submitter.__id : 0);
         }
     }
 
